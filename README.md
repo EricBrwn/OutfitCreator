@@ -41,6 +41,7 @@ Not feeling it? Tap **Shuffle**. Want a specific piece? Tap **Swap** and the app
 | 🧦 **Special socks** | The app decides on its own when they're worth it: dates, events, sharp hangout outfits. |
 | 🎒 **Tec days** | Accounts for your backpack and bottle; the scarf only shows up when it's cold and it matches. |
 | ❤️ **Favorites** | Outfits you mark "Loved it" come back more often. |
+| 📸 **Your closet, editable** | Add, edit or remove pieces from the app with a photo from your phone. |
 
 <details>
 <summary><b>How does it decide?</b></summary>
@@ -76,44 +77,56 @@ It opens full screen with its own icon and works without signal. Only the weathe
 
 ## 🔄 Sync phone and computer
 
-Your data (laundry, history, favorites) is **not in this repo**: it lives on your device. To keep it the same everywhere:
+Your data (laundry, history, favorites and the clothes you add) is **not in this repo**: it lives on your device. To keep it the same everywhere:
 
 1. On GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
 2. Under *Permissions → Account permissions*, set **Gists: Read and write**. Nothing else.
 3. In the app: **Rules** tab → **Sync with GitHub**, paste the token and tap *Connect*. Do this on each device.
 
-The app saves everything to a private Gist called "OutfitCreator data". The token stays on your device only.
+The app saves everything to a private Gist called "OutfitCreator data": your data in `outfits.json` and the photos you add in `photos.json`. The token stays on your device only.
 
 ## 👕 Add or change clothes
 
-1. In `engine.js`, copy a similar piece inside `ITEMS` and edit it:
+Everything happens in the app, right from your phone. No code needed.
 
-   ```js
-   I('t12', 'Gray tee', 'Tee', { r: ['base'], fam: 'gray', L: 55, tex: 'cotton', g: 'top' }),
-   ```
+**Add a piece:** open the **Add** tab (or tap **Add a piece** in Closet).
 
-   | Field | What it is |
-   |---|---|
-   | `id` | Unique and short: `t12`, `k7`… Also the photo's file name. |
-   | `r` | Role: `base` (next to the skin), `layer` (mid layer), `outer` (jacket), `bottom`, `shoes`, `socks` |
-   | `lt` | Layer type: `open` (worn open), `hood`, `zip`, `crew`, `mock` |
-   | `fam` / `L` | Color (see `COLOR`) and lightness: 0 black, 100 white |
-   | `pat` | `solid`, `plaid` (with `pal`: the plaid's colors), `logo`, `graphic`, `cable` |
-   | `f` / `w` | Formality 1–5 and warmth 0–3 |
-   | `g` | Laundry group (see `GROUPS`) |
-   | `tier` | `normal`, `nice`, `vanttec`, `tactical` or `manual` |
-   | `like` / `fit` | How much you like it and how well it fits, 1–10 |
+1. **Take or choose a photo.** Lay the piece flat on a plain surface. The app shrinks the photo and reads its color from the center.
+2. **Check the color.** The app shows the 3 colors closest to your photo; tap the right one.
+3. **Answer a few questions:** name, category, pattern, how dressy, how warm, how much you like it, how well it fits, and when to wear it.
+4. Tap **Add to closet**. It starts showing up in outfits right away.
 
-2. Add the photo as `i/<id>.jpg` (portrait, about 420 px wide). If it's landscape, add the `id` to `WIDE` in `app.js`.
-3. Bump `VERSION` in `sw.js` (`outfitcreator-v4` → `outfitcreator-v5`) so phones download the update.
-4. Commit and push. GitHub Pages updates in a couple of minutes.
+**Edit or remove a piece:** in **Closet**, tap the piece → **Edit**. You can change its photo or any answer, or tap **Remove from closet**. Removed original pieces can be restored from the bottom of the Add tab.
+
+Each category fills in the technical details for you (which slot it goes in, how many wears before washing, layer type), so you only answer simple questions.
+
+<details>
+<summary><b>Advanced: change the original wardrobe in code</b></summary>
+
+<br>
+
+The original 67 pieces live in `ITEMS` inside `engine.js`, with their photos in `i/<id>.jpg`. Pieces added from the app are saved with your data (and synced through your Gist), not in the code.
+
+| Field | What it is |
+|---|---|
+| `r` | Role: `base` (next to the skin), `layer`, `outer` (jacket), `bottom`, `shoes`, `socks` |
+| `lt` | Layer type: `open`, `hood`, `zip`, `crew`, `mock` |
+| `fam` / `L` | Color family (see `COLOR`) and lightness: 0 black, 100 white |
+| `pat` | `solid`, `plaid` (with `pal`), `logo`, `graphic`, `cable` |
+| `f` / `w` | Formality 1–5 and warmth 0–3 |
+| `g` | Laundry group (see `GROUPS`) |
+| `tier` | `normal`, `nice`, `vanttec`, `tactical` or `manual` |
+
+After changing code, bump `VERSION` in `sw.js` so phones download the update.
+
+</details>
 
 ## 🗂️ Structure
 
 ```
 ├── index.html      UI and styles
 ├── engine.js       Engine: wardrobe, rules, color and weather (no DOM, testable with Node)
-├── app.js          State, laundry, history, weather and sync
+├── app.js          State, laundry, history, weather, sync and the clothes editor
 ├── sw.js           Service worker: offline mode
 ├── manifest.json   Name, icon and colors of the installed app
 ├── i/              One photo per piece

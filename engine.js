@@ -76,6 +76,18 @@ const ITEMS = [
   I('m2', 'Owala bottle', 'School gear', { r: ['school'], fam: 'sage' }),
 ];
 const BY = Object.fromEntries(ITEMS.map(x => [x.id, x]));
+const BASE = ITEMS.slice(); // the original wardrobe; the app layers its own additions and edits on top
+
+// Rebuilds ITEMS and BY in place from the wardrobe saved in the app: { custom, edits, removed }
+function applyWardrobe(w) {
+  w = w || {};
+  const ed = w.edits || {}, rm = new Set(w.removed || []);
+  ITEMS.length = 0;
+  for (const x of BASE) if (!rm.has(x.id)) ITEMS.push(ed[x.id] ? Object.assign({}, x, ed[x.id], { id: x.id }) : x);
+  for (const c of Object.values(w.custom || {})) ITEMS.push(Object.assign({ pat: 'solid', w: 0, f: 2, like: 10, fit: 10, tier: 'normal', r: [] }, c));
+  for (const k in BY) delete BY[k];
+  for (const x of ITEMS) BY[x.id] = x;
+}
 
 const GROUPS = {
   top: { n: 'Tees and shirts', th: 1 },
@@ -93,6 +105,8 @@ const GROUPS = {
 };
 
 const COLOR = { olive: 'olive', brown: 'brown', cream: 'cream', khaki: 'khaki', camel: 'camel', navy: 'navy', black: 'black', gray: 'gray', charcoal: 'charcoal', white: 'white', ecru: 'ecru', denimL: 'light denim', denimD: 'dark denim', red: 'red', brick: 'brick red', burgundy: 'burgundy', plum: 'plum', green: 'forest green', sage: 'sage green', silver: 'silver' };
+// Reference color of each family: shown when a piece has no photo, and used to detect a photo's color
+const SWATCH = { olive: '#6b6b3a', brown: '#5a3a28', cream: '#e8dfc8', khaki: '#b5a582', camel: '#c19a6b', navy: '#1f2a44', black: '#1a1a1a', gray: '#8a8a8a', charcoal: '#45474a', white: '#f4f4f2', ecru: '#d9d2bd', denimL: '#8fa8c4', denimD: '#2e3f5c', red: '#c8202a', brick: '#9a3b32', burgundy: '#6b1f2a', plum: '#4e2a3a', green: '#1f5a37', sage: '#8fa38a', silver: '#c0c0c4' };
 const ACCENT = new Set(['red', 'brick', 'burgundy', 'plum', 'green']);
 const GREENS = { olive: 1, green: 1, sage: 1 };
 
@@ -157,6 +171,7 @@ const st = (ctx, id) => ctx.items[id] || {};
 // Hard availability: laundry basket, repair, unavailable today
 function blocked(id, ctx) {
   const it = BY[id], s = st(ctx, id);
+  if (!it) return 'Removed from closet';
   if (s.basket) return 'In the laundry';
   const rep = s.repair ?? it.repair;
   if (rep) return 'Needs repair';
@@ -193,7 +208,7 @@ function score(o, ctx, why) {
   const parts = [[base, vb], [bottom, 1], [shoes, 0.6]];
   if (layer) parts.push([layer, vl]);
   if (outer) parts.push([outer, 1]);
-  if (ctx.mode === 'school') parts.push([BY.m1, 0.3]);
+  if (ctx.mode === 'school' && BY.m1) parts.push([BY.m1, 0.3]);
   let s = 0;
   // Color harmony
   let hs = 0, hw = 0, best = null;
@@ -361,10 +376,19 @@ function pick(list, seed) {
 function finish(o, ctx) {
   const bottom = BY[o.bottom], shoes = BY[o.shoes];
   const free = id => !blocked(id, ctx);
-  let socks = free('x3') ? 'x3' : 'x4', sockWhy = '';
+  const sockItems = ITEMS.filter(x => x.r.includes('socks') && free(x.id));
+  const everyday = sockItems.filter(x => x.tier !== 'nice').sort((a, b) => (b.like + b.fit) - (a.like + a.fit));
+  let socks = free('x3') && BY.x3 ? 'x3' : (everyday[0] ? everyday[0].id : null), sockWhy = '';
+  // Special socks: how well each one ties into the pants or the shoes (2 = perfect, 1 = good)
   const opts = [];
-  if (free('x1') && ['brown', 'denimD', 'denimL', 'olive'].includes(bottom.fam) && shoes.id !== 'z3') opts.push(['x1', bottom.fam === 'brown' || (shoes.id === 'z2' && bottom.fam !== 'olive') ? 2 : 1]);
-  if (free('x2') && (['ecru', 'denimL', 'khaki'].includes(bottom.fam) || shoes.id === 'z3')) opts.push(['x2', bottom.fam === 'ecru' || (shoes.id === 'z3' && bottom.fam === 'denimL') ? 2 : 1]);
+  for (const x of sockItems.filter(x => x.tier === 'nice')) {
+    let m = 0;
+    if (x.fam === bottom.fam || (x.fam === shoes.fam && shoes.fam !== 'white')) m = 2;
+    else if (x.L >= 70 && bottom.L >= 65) m = 2;
+    else if (comp(x, bottom) >= 1.3 || (x.L >= 70 && shoes.id === 'z3')) m = 1;
+    if (x.fam === 'brown' && shoes.id === 'z3') m = 0;
+    if (m) opts.push([x.id, m]);
+  }
   opts.sort((a, b) => b[1] - a[1]);
   const best = opts[0];
   const core = [o.base, o.layer, o.outer, o.bottom, o.shoes].filter(Boolean).map(id => BY[id]);
@@ -378,11 +402,11 @@ function finish(o, ctx) {
     else if (ctx.mode === 'hangout' && F >= 2.6 && best[1] >= 2) why = 'a sharp hangout outfit and they match perfectly';
     else if (ctx.mode !== 'school' && best[1] >= 2 && since(best[0]) >= 14) why = since(best[0]) === 99 ? 'they match these pants perfectly and you haven’t worn them yet' : 'they match perfectly and it’s been two weeks';
   }
-  if (why && best) { socks = best[0]; sockWhy = `${socks === 'x1' ? 'Brown socks' : 'Cream socks'}: ${why}`; }
-  else if (ctx.sockPref === true) sockWhy = free('x1') || free('x2') ? 'The special socks don’t match these pants today' : 'Your special socks are in the laundry';
+  if (why && best) { socks = best[0]; sockWhy = `${BY[socks].n}: ${why}`; }
+  else if (ctx.sockPref === true) sockWhy = ITEMS.some(x => x.r.includes('socks') && x.tier === 'nice' && free(x.id)) ? 'The special socks don’t match these pants today' : 'Your special socks are in the laundry';
   // Scarf
   let scarf = null, scarfWhy = '';
-  if ((ctx.weather === 'cold' || (ctx.weather === 'cool' && o.outer)) && free('f1')) {
+  if (BY.f1 && (ctx.weather === 'cold' || (ctx.weather === 'cool' && o.outer)) && free('f1')) {
     const f = BY.f1, near = [o.outer, o.layer].filter(Boolean).map(id => BY[id]);
     const c = near.length ? near.reduce((t, x) => t + comp(f, x), 0) / near.length : 0.5;
     const greens = [o.base, o.layer, o.outer, o.shoes].filter(id => id && GREENS[BY[id].fam]).length;
@@ -412,6 +436,6 @@ function wxSummary(hrs, prevMm = 0) {
 
 function explain(o, ctx) { const why = []; score(o, ctx, why); return [...new Set(why)].slice(0, 4); }
 
-const api = { wxSummary, ITEMS, BY, GROUPS, COLOR, MODES, WEATHER, ymd, parse, addDays, diffDays, blocked, soft, generate, pick, finish, explain, sigOf, thOf, comp, favPairs, layerOk };
+const api = { SWATCH, applyWardrobe, BASE, wxSummary, ITEMS, BY, GROUPS, COLOR, MODES, WEATHER, ymd, parse, addDays, diffDays, blocked, soft, generate, pick, finish, explain, sigOf, thOf, comp, favPairs, layerOk };
 if (typeof module !== 'undefined') module.exports = api; else root.Closet = api;
 })(this);
