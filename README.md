@@ -1,251 +1,131 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2a1f18"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Outfit">
-<title>Outfit del día</title>
-<meta name="claude:search" content="Una app personal de clóset que cada mañana arma el outfit del día con las fotos de la ropa. Respeta reglas de lavado, rotación de pantalones y combinaciones, permite pedir otra opción, fijar prendas, marcar lo que no está disponible, llevar el cesto de ropa sucia y un historial con favoritos. Parecida a un estilista o armario digital.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#15110e);--ink:light-dark(#1e1712,#f1ebe3);--mute:light-dark(#6d6158,#ab9f94);--card:light-dark(#fff,#221c17);--line:light-dark(#e7e0d6,#3a3129);--soft:light-dark(#f1ece4,#2a231d);--esp:#2a1f18;--hd:#f4ede4;--olive:light-dark(#4f5e33,#b2c286);--acc:#ff5a1f;--warn:light-dark(#9a3b12,#ffb08a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Familjen Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:44px;padding:0 16px;font-weight:500}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button.pri{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
-button.ghost{background:transparent}
-button:disabled{opacity:.45;cursor:default}
-img{max-width:100%;display:block}
-.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
-.muted{color:var(--mute)}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-[hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
+<div align="center">
 
-<style>
-header{background:var(--esp);color:var(--hd);padding-block:max(22px,env(safe-area-inset-top)) 18px}
-header .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:end}
-header h1{font-size:clamp(34px,5vw,50px)}
-header .date{color:#cdbfb1;margin-top:6px}
-header button{background:transparent;color:var(--hd);border-color:#5a4a3e}
-header button[aria-pressed=true]{background:var(--hd);color:var(--esp);border-color:var(--hd)}
-.ctl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 14px;margin-top:18px;align-items:center}
-.ctl > span{color:#cdbfb1;font-size:14px}
-.ctl .row{gap:6px}
-.ctl button{min-height:40px;padding:0 14px;font-size:15px}
-.tog button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
-@media(max-width:560px){.ctl{grid-template-columns:1fr}.ctl > span{margin-bottom:-4px}}
-nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;gap:4px;overflow-x:auto}
-nav a{flex:none;color:var(--mute);text-decoration:none;padding:14px 12px;font-weight:500;border-bottom:3px solid transparent}
-nav a[aria-current=page]{color:var(--ink);border-color:var(--acc)}
-nav .sync{margin-left:auto;align-self:center;font-size:13px;color:var(--mute);flex:none;padding-left:12px}
-</style>
-<header>
-  <div class="wrap">
-    <div class="top">
-      <div><h1 id="ttl">Outfit de hoy</h1><div class="date" id="dateline"></div></div>
-      <div class="row" role="group" aria-label="Día"><button id="dHoy" aria-pressed="true">Hoy</button><button id="dMan" aria-pressed="false">Mañana</button></div>
-    </div>
-    <div class="ctl">
-      <span>Plan</span><div class="row" id="modes" role="group" aria-label="Plan del día"></div>
-      <span>Clima</span><div class="row" id="climas" role="group" aria-label="Clima"></div>
-      <span>Extra</span><div class="row tog"><button id="tMejor" aria-pressed="false">Verme mejor</button></div>
-    </div>
-  </div>
-</header>
-<nav><div class="wrap">
-  <a href="#hoy" data-v="hoy">Outfit</a><a href="#closet" data-v="closet">Clóset</a><a href="#cesto" data-v="cesto">Cesto</a><a href="#historial" data-v="historial">Historial</a><a href="#reglas" data-v="reglas">Reglas</a>
-  <span class="sync" id="sync">Cargando…</span>
-</div></nav>
+<img src="icon-512.png" width="96" alt="Ícono de Outfit del día">
 
-<style>
-main{padding-block:22px 80px}
-.alerts{display:grid;gap:8px;margin-bottom:18px}
-.al{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:14px;padding:10px 14px}
-.al p{margin:0;flex:1 1 260px}
-.al.w p{color:var(--warn)}
-.al button{min-height:38px;font-size:14px}
-.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
-.tile .ph{aspect-ratio:3/4;background:var(--soft);position:relative}
-.tile .ph img{width:100%;height:100%;object-fit:cover}
-.tile .ph img.wide{object-fit:contain}
-.tile .pin{position:absolute;top:8px;left:8px;background:var(--acc);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
-.tile .tx{padding:10px 12px 4px}
-.tile .sl{font-size:13px;color:var(--mute)}
-.tile .nm{font-weight:600;line-height:1.25}
-.tile .ac{display:flex;gap:6px;padding:8px 10px 10px;margin-top:auto}
-.tile .ac button{flex:1 1 auto;min-height:38px;padding:0 8px;font-size:14px;white-space:nowrap}
-.tile.none .ph{display:grid;place-items:center;color:var(--mute);text-align:center;padding:12px;font-size:14px}
-.accs{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-.acc{display:flex;align-items:center;gap:10px;min-height:50px;font-weight:400;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 14px 4px 4px;font-size:14px}
-.acc img{width:40px;height:40px;border-radius:50%;object-fit:cover}
-.acc.off{opacity:.55}
-.why{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:6px}
-.why li{padding-left:18px;position:relative}
-.why li::before{content:"";position:absolute;left:0;top:.6em;width:8px;height:8px;border-radius:50%;background:var(--olive)}
-.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
-.bar .pri{min-width:180px}
-.done{display:inline-block;background:var(--olive);color:var(--bg);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;margin-bottom:12px}
-.empty{background:var(--soft);border-radius:16px;padding:22px}
-.empty h3{font-size:24px;margin-bottom:8px}
-.wxc{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:6px 24px;align-items:end;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
-.wxc p{grid-column:1/-1;margin:4px 0 0}
-.wxs{display:flex;gap:20px;flex-wrap:wrap}
-.wxs span{display:block;font-size:13px;color:var(--mute)}
-.wxs b{font-family:"Familjen Grotesk",sans-serif;font-size:30px;line-height:1}
-.wxb{display:flex;align-items:flex-end;gap:3px;height:56px}
-.wxb i{flex:1;background:linear-gradient(var(--acc),light-dark(#f2b08f,#7a3a1f));border-radius:3px 3px 0 0;min-height:4px}
-.wxl{grid-column:2;display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
-@media(max-width:620px){.wxc{grid-template-columns:1fr}.wxl{grid-column:1}}
-.wxn{margin:0 0 14px}
-</style>
-<main class="wrap">
-<section id="v-hoy">
-  <div id="wx"></div>
-  <div class="alerts" id="alerts"></div>
-  <div id="outfit"></div>
-</section>
+# Outfit del día
 
-<style>
-.filt{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
-.filt button{flex:none;min-height:40px;font-size:15px}
-.search{width:100%;max-width:360px;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card);font-size:16px;margin:12px 0 16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;text-align:left;padding:0;display:flex;flex-direction:column;min-height:0;font-weight:400}
-.card .ph{aspect-ratio:1;background:var(--soft)}
-.card .ph img{width:100%;height:100%;object-fit:cover}
-.card .ph img.wide{object-fit:contain}
-.card .tx{padding:8px 10px 10px;display:grid;gap:4px}
-.card .nm{font-weight:600;font-size:14px;line-height:1.25}
-.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 8px;background:var(--soft);color:var(--mute);justify-self:start}
-.pill.bad{background:light-dark(#fde3d6,#4a2416);color:var(--warn)}
-.pill.ok{background:light-dark(#e6ecd9,#2c3320);color:var(--olive)}
-.meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
-.meter i{display:block;height:100%;background:var(--olive)}
-.meter.full i{background:var(--acc)}
-h2{font-size:clamp(26px,3.5vw,34px);margin-bottom:6px}
-.sec{margin-top:28px}
-.sec h3{font-size:21px;margin-bottom:10px}
-.list{display:grid;gap:8px}
-.li{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px 8px 8px}
-.li img{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none}
-.li .grow{flex:1}
-.li button{min-height:38px;font-size:14px}
-.li input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
-.big{font-family:"Familjen Grotesk",sans-serif;font-size:44px;font-weight:600;line-height:1}
-.stats{display:flex;flex-wrap:wrap;gap:12px 32px;margin:14px 0 18px}
-.stats div span{display:block;color:var(--mute);font-size:14px}
-</style>
-<section id="v-closet" hidden>
-  <h2>Tu clóset para salir</h2>
-  <p class="muted" id="closetSub"></p>
-  <div class="filt" id="filt"></div>
-  <input class="search" id="q" type="search" placeholder="Buscar prenda o color" aria-label="Buscar prenda">
-  <div class="grid" id="grid"></div>
-</section>
+**Abres la app, ves qué ponerte y ya.**<br>
+Arma tu outfit diario con tu propia ropa, según el clima real, lo que está limpio y lo que usaste los días anteriores.
 
-<section id="v-cesto" hidden>
-  <h2>Cesto y lavado</h2>
-  <div class="stats" id="cestoStats"></div>
-  <div class="row"><button class="pri" id="washAll">Ya lavé todo</button><button id="washSel" disabled>Lavar seleccionadas</button></div>
-  <div class="sec"><h3>En el cesto</h3><div class="list" id="basket"></div></div>
-  <div class="sec"><h3>Se están ensuciando</h3><p class="muted">Prendas de varias puestas. La barra se llena con cada uso; al llenarse, la app te avisa.</p><div class="list" id="filling"></div></div>
-</section>
+[![Abrir la app](https://img.shields.io/badge/Abrir_la_app-ff5a1f?style=for-the-badge&logoColor=white)](https://ericbrwn.github.io/OutfitCreator/)
 
-<style>
-.ent{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
-.ent .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
-.ent .hd b{font-family:"Familjen Grotesk",sans-serif;font-size:19px}
-.thumbs{display:flex;gap:6px;overflow-x:auto}
-.thumbs img{width:64px;height:84px;object-fit:cover;border-radius:8px;flex:none;background:var(--soft)}
-.thumbs img.wide{object-fit:contain}
-.ent .nm{font-size:14px;color:var(--mute)}
-.heart[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
-.bars{display:grid;gap:6px}
-.bars .b{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 2.5em;gap:10px;align-items:center;font-size:14px}
-.bars .b i{display:block;height:10px;border-radius:5px;background:var(--olive)}
-</style>
-<section id="v-historial" hidden>
-  <h2>Historial de outfits</h2>
-  <p class="muted">Marca con "Me encantó" lo que te gustó más de lo normal: la app repite más esas combinaciones.</p>
-  <div class="list" id="hist"></div>
-  <div class="sec" id="usage"></div>
-</section>
+![PWA](https://img.shields.io/badge/PWA-instalable-2a1f18)
+![Offline](https://img.shields.io/badge/funciona-sin_internet-4f5e33)
+![Clima](https://img.shields.io/badge/clima-Open--Meteo-4f5e33)
+![Sin backend](https://img.shields.io/badge/backend-ninguno-2a1f18)
 
-<style>
-.th{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-.step{display:flex;align-items:center;gap:6px}
-.step button{width:44px;padding:0}
-.step b{width:2.2em;text-align:center}
-.rules{display:grid;gap:10px;padding-left:20px}
-</style>
-<section id="v-reglas" hidden>
-  <h2>Reglas de la app</h2>
-  <ol class="rules">
-    <li>Playeras, camisas y polos: 1 día y al cesto. Calcetas café y crema: igual, máximo 1 vez hasta lavarlas.</li>
-    <li>Pantalones, hoodies y suéteres: cuentan puestas y te avisan al llegar al límite de abajo. Puedes decir "aguanta 2 más".</li>
-    <li>Nunca el mismo pantalón dos días seguidos.</li>
-    <li>Una combinación exacta no se repite en 7 días: la del lunes vuelve, como pronto, el martes de la otra semana.</li>
-    <li>La ropa bonita (camisa tejida, polo tejido, suéteres trenzados, abrigo) solo sale con "Verme mejor", o en Cita y Evento.</li>
-    <li>Calcetas café y crema: la app decide cuándo sí (citas, eventos, "Verme mejor", salidas arregladas o cuando combinan perfecto y llevas tiempo sin usarlas). Puedes forzarlas desde el botón de calcetines.</li>
-    <li>Camisas VantTec solo en el plan VantTec; el cargo solo en Modo táctico. El suéter de FIRST nunca sale solo: elígelo a mano.</li>
-    <li>Un solo color fuerte por outfit, un solo estampado de cuadros, y contraste entre arriba y abajo.</li>
-    <li>En el Tec ya cuentas con la mochila y el termo; la bufanda sale solo si hace frío y combina.</li>
-    <li>Clima: calcula tu día de 6 am a 10 pm. Si empieza frío y se calienta, elige capas que te puedas quitar, con una base que se vea bien sola; si va a llover hoy o llovió ayer (charcos), evita los tenis blancos y el pantalón crudo.</li>
-  </ol>
-  <div class="sec"><h3>Límite de puestas antes de lavar</h3><div id="ths"></div></div>
-  <div class="sec"><h3>Ubicación para el clima</h3><p><span id="locName"></span></p><div class="row"><button id="tecLoc">Tec de Monterrey</button><button id="myLoc">Usar mi ubicación</button></div></div>
-  <div class="sec" id="ghBox"><h3>Sincronizar celular y compu con GitHub</h3>
-    <p class="muted">Pega un token de GitHub con permiso solo de Gists. La app guarda tus datos en un Gist privado y los lee desde cualquier dispositivo. El token se queda en este dispositivo.</p>
-    <p id="ghState"></p>
-    <div class="row"><input class="search" id="ghTok" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Token de GitHub" style="margin:0"><button id="ghGo">Conectar</button><button id="ghOff">Desconectar</button></div>
-  </div>
-  <div class="sec"><h3>Importar respaldo</h3><p class="muted">Para pasar tus datos de una versión a otra: en la vieja toca "Copiar respaldo" y pégalo aquí.</p>
-    <textarea id="impTxt" aria-label="Respaldo" rows="3" style="width:100%;font:14px/1.4 monospace;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card);color:var(--ink)"></textarea>
-    <div class="row" style="margin-top:8px"><button id="impGo">Importar</button></div></div>
-  <div class="sec"><h3>Datos</h3>
-    <p class="muted" id="dataNote"></p>
-    <div class="row"><button id="copyBk">Copiar respaldo</button><button id="reset">Borrar todo y empezar de cero</button></div>
-  </div>
-</section>
-</main>
+<img src="docs/hoy.jpg" width="260" alt="Pantalla del outfit de hoy con el clima del día">&nbsp;&nbsp;&nbsp;<img src="docs/closet.jpg" width="260" alt="Pantalla del clóset con todas las prendas">
 
-<style>
-.sheet{position:fixed;inset:0;z-index:20;background:rgb(0 0 0 / .45);display:flex;align-items:flex-end;justify-content:center}
-.panel{background:var(--bg);width:min(720px,100%);max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px max(16px,3vw) 28px}
-@media(min-width:760px){.sheet{align-items:center}.panel{border-radius:20px}}
-.panel .hd{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-.panel h3{font-size:24px}
-.det{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:16px}
-.det img{border-radius:14px;width:100%;aspect-ratio:3/4;object-fit:cover;background:var(--soft)}
-.det img.wide{object-fit:contain}
-.det dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px}
-.det dt{color:var(--mute)}
-.det dd{margin:0}
-@media(max-width:520px){.det{grid-template-columns:1fr}.det img{max-width:220px}}
-.pick{display:grid;gap:8px}
-.pick button{display:flex;align-items:center;gap:12px;text-align:left;border-radius:14px;padding:6px 12px 6px 6px;min-height:60px;font-weight:400}
-.pick img{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none}
-.pick small{display:block;color:var(--mute)}
-#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px)}
-#toast button{background:transparent;color:var(--bg);border-color:var(--mute);min-height:38px}
-</style>
-<div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="hd"><h3 id="shT"></h3><button id="shX" class="ghost">Cerrar</button></div><div id="shB"></div></div></div>
-<div id="toast" hidden role="status"><span id="toastM"></span><button id="toastB" hidden></button></div>
+</div>
 
-<script src="engine.js"></script>
-<script src="app.js"></script>
-</body>
-</html>
+---
+
+## Tu mañana en 3 pasos
+
+1. **Abres la app.** Ya tiene el clima de tu día (6 am a 10 pm) y sabe qué está limpio.
+2. **Ves tu outfit:** chamarra, capa, playera, pantalón, tenis, calcetas y accesorios, con el porqué de cada combinación.
+3. **Tocas "Me lo puse".** Lo que va al cesto se va solo y el historial se actualiza.
+
+¿No te convence? Toca **Otra opción**. ¿Quieres una prenda en especial? Toca **Cambiar** y la app arma el resto alrededor. ¿Una camisa no se lavó bien? Toca **No hoy** y te da otra.
+
+## Qué toma en cuenta
+
+| | Regla |
+|---|---|
+| 🌡️ **Clima** | Usa la sensación térmica hora por hora. Si la mañana es fría y la tarde caliente, elige capas que te puedas quitar, con una playera que se vea bien sola. |
+| 🌧️ **Lluvia y charcos** | Si va a llover hoy, **o llovió ayer y hay charcos**, evita los tenis blancos y el pantalón claro, y prefiere las botas. |
+| 🧺 **Lavado** | Playeras y camisas: 1 uso y al cesto. Pantalones, hoodies y suéteres cuentan sus puestas y te avisan cuando toca lavarlos. |
+| 🔁 **Rotación** | Nunca el mismo pantalón dos días seguidos. Una combinación exacta no se repite en 7 días. |
+| 🎨 **Colores** | Un solo color fuerte, un solo estampado de cuadros y contraste entre arriba y abajo. |
+| ✨ **Verme mejor** | La ropa más bonita solo sale cuando la pides, o en citas y eventos, para que siga siendo especial. |
+| 🧦 **Calcetas especiales** | La app decide sola cuándo valen la pena: citas, eventos, salidas arregladas. |
+| 🎒 **Tec** | Ya cuenta con tu mochila y tu termo; la bufanda sale solo si hace frío y combina. |
+| ❤️ **Favoritos** | Lo que marcas con "Me encantó" se repite más seguido. |
+
+<details>
+<summary><b>¿Cómo decide por dentro?</b></summary>
+
+<br>
+
+```mermaid
+flowchart LR
+  A[Tu ropa<br>engine.js] --> B{¿Disponible?<br>cesto · arreglo · no hoy}
+  W[Clima del día<br>Open-Meteo] --> C
+  H[Historial<br>últimos 7 días] --> B
+  B --> C[Arma todas las<br>combinaciones posibles]
+  C --> D[Puntúa cada una:<br>colores, contraste, clima,<br>formalidad, rotación, favoritos]
+  D --> E[Elige entre las mejores<br>con un poco de azar]
+  E --> F[Calcetas, bufanda<br>y accesorios]
+```
+
+El motor revisa decenas de miles de combinaciones en menos de medio segundo. La elección es estable: si cierras y vuelves a abrir la app, te muestra el mismo outfit hasta que pidas otro o cambie algo.
+
+</details>
+
+---
+
+## 📱 Instalar en el teléfono
+
+Es una **PWA (Progressive Web App)**: una página web que se instala como app, sin App Store.
+
+| iPhone (Safari) | Android (Chrome) |
+|---|---|
+| Abre el link → botón **Compartir** → **Agregar a inicio** | Abre el link → menú **⋮** → **Instalar app** |
+
+Se abre en pantalla completa, con su ícono, y funciona aunque no tengas señal. Solo el clima necesita internet.
+
+## 🔄 Sincronizar celular y compu
+
+Tus datos (cesto, historial, favoritos) **no están en este repo**: viven en tu dispositivo. Para tenerlos iguales en todos lados:
+
+1. En GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. En *Permissions → Account permissions*, dale a **Gists: Read and write**. Nada más.
+3. En la app: pestaña **Reglas → Sincronizar con GitHub**, pega el token y toca *Conectar*. Hazlo en cada dispositivo.
+
+La app guarda todo en un Gist privado llamado "Outfit del día — datos". El token se queda solo en tu dispositivo.
+
+## 👕 Agregar o cambiar ropa
+
+1. En `engine.js`, copia una prenda parecida dentro de `ITEMS` y cámbiale los datos:
+
+   ```js
+   I('t12', 'Playera gris', 'Playera', { r: ['base'], fam: 'gray', L: 55, tex: 'algodón', g: 'top' }),
+   ```
+
+   | Campo | Qué es |
+   |---|---|
+   | `id` | Único y corto: `t12`, `k7`… También es el nombre de la foto. |
+   | `r` | Rol: `base` (pegada al cuerpo), `layer` (capa media), `outer` (chamarra), `bottom`, `shoes`, `socks` |
+   | `lt` | Tipo de capa: `open` (abierta), `hood`, `zip`, `crew`, `mock` |
+   | `fam` / `L` | Color (lista en `COLOR`) y qué tan claro es: 0 negro, 100 blanco |
+   | `pat` | `solid`, `plaid` (con `pal`: los colores del cuadro), `logo`, `graphic`, `cable` |
+   | `f` / `w` | Formalidad de 1 a 5 y cuánto abriga de 0 a 3 |
+   | `g` | Grupo de lavado (lista en `GROUPS`) |
+   | `tier` | `normal`, `bonito`, `vanttec`, `tactico` o `fuera` |
+   | `like` / `fit` | Cuánto te gusta y qué tan bien te queda, de 1 a 10 |
+
+2. Agrega la foto como `i/<id>.jpg` (vertical, de unos 420 px de ancho). Si es horizontal, agrega el `id` a `WIDE` en `app.js`.
+3. Sube el número de `VERSION` en `sw.js` (`outfit-v3` → `outfit-v4`) para que el teléfono descargue lo nuevo.
+4. Haz commit y push. GitHub Pages se actualiza en un par de minutos.
+
+## 🗂️ Estructura
+
+```
+├── index.html      Interfaz y estilos
+├── engine.js       Motor: inventario, reglas, colores y clima (sin DOM, se prueba con Node)
+├── app.js          Estado, cesto, historial, clima y sincronización
+├── sw.js           Service worker: modo sin internet
+├── manifest.json   Nombre, ícono y colores de la app instalada
+├── i/              Una foto por prenda
+└── docs/           Capturas de este README
+```
+
+**Probar el motor sin navegador:**
+
+```bash
+node -e "const C=require('./engine.js'); const r=C.generate({date:'2026-12-15',mode:'tec',clima:'fresco',items:{},log:[],pins:{},rej:[],th:{}}); console.log(r.list.slice(0,3).map(o=>o.sig))"
+```
+
+---
+
+<div align="center"><sub>Hecho con HTML, CSS y JavaScript sin frameworks · Clima por <a href="https://open-meteo.com">Open-Meteo</a></sub></div>
