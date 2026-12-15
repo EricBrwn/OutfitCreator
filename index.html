@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2a1f18"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Outfit">
-<title>Outfit del día</title>
-<meta name="claude:search" content="Una app personal de clóset que cada mañana arma el outfit del día con las fotos de la ropa. Respeta reglas de lavado, rotación de pantalones y combinaciones, permite pedir otra opción, fijar prendas, marcar lo que no está disponible, llevar el cesto de ropa sucia y un historial con favoritos. Parecida a un estilista o armario digital.">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2a1f18"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="OutfitCreator">
+<title>OutfitCreator</title>
+<meta name="claude:search" content="A personal closet app that builds the day’s outfit every morning from photos of your own clothes. It follows laundry rules, pants rotation and color pairing, adapts to the weather, and lets you shuffle, pin pieces, mark items unavailable, track the laundry basket and keep a history of favorite outfits. Similar to a digital wardrobe or personal stylist.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -54,19 +54,19 @@ nav .sync{margin-left:auto;align-self:center;font-size:13px;color:var(--mute);fl
 <header>
   <div class="wrap">
     <div class="top">
-      <div><h1 id="ttl">Outfit de hoy</h1><div class="date" id="dateline"></div></div>
-      <div class="row" role="group" aria-label="Día"><button id="dHoy" aria-pressed="true">Hoy</button><button id="dMan" aria-pressed="false">Mañana</button></div>
+      <div><h1 id="ttl">Today’s outfit</h1><div class="date" id="dateline"></div></div>
+      <div class="row" role="group" aria-label="Day"><button id="dToday" aria-pressed="true">Today</button><button id="dTomorrow" aria-pressed="false">Tomorrow</button></div>
     </div>
     <div class="ctl">
-      <span>Plan</span><div class="row" id="modes" role="group" aria-label="Plan del día"></div>
-      <span>Clima</span><div class="row" id="climas" role="group" aria-label="Clima"></div>
-      <span>Extra</span><div class="row tog"><button id="tMejor" aria-pressed="false">Verme mejor</button></div>
+      <span>Plan</span><div class="row" id="modes" role="group" aria-label="Plan for the day"></div>
+      <span>Weather</span><div class="row" id="weathers" role="group" aria-label="Weather"></div>
+      <span>Extra</span><div class="row tog"><button id="tDress" aria-pressed="false">Dress up</button></div>
     </div>
   </div>
 </header>
 <nav><div class="wrap">
-  <a href="#hoy" data-v="hoy">Outfit</a><a href="#closet" data-v="closet">Clóset</a><a href="#cesto" data-v="cesto">Cesto</a><a href="#historial" data-v="historial">Historial</a><a href="#reglas" data-v="reglas">Reglas</a>
-  <span class="sync" id="sync">Cargando…</span>
+  <a href="#today" data-v="today">Outfit</a><a href="#closet" data-v="closet">Closet</a><a href="#laundry" data-v="laundry">Laundry</a><a href="#history" data-v="history">History</a><a href="#rules" data-v="rules">Rules</a>
+  <span class="sync" id="sync">Loading…</span>
 </div></nav>
 
 <style>
@@ -112,7 +112,7 @@ main{padding-block:22px 80px}
 .wxn{margin:0 0 14px}
 </style>
 <main class="wrap">
-<section id="v-hoy">
+<section id="v-today">
   <div id="wx"></div>
   <div class="alerts" id="alerts"></div>
   <div id="outfit"></div>
@@ -149,19 +149,19 @@ h2{font-size:clamp(26px,3.5vw,34px);margin-bottom:6px}
 .stats div span{display:block;color:var(--mute);font-size:14px}
 </style>
 <section id="v-closet" hidden>
-  <h2>Tu clóset para salir</h2>
+  <h2>Your going-out closet</h2>
   <p class="muted" id="closetSub"></p>
   <div class="filt" id="filt"></div>
-  <input class="search" id="q" type="search" placeholder="Buscar prenda o color" aria-label="Buscar prenda">
+  <input class="search" id="q" type="search" placeholder="Search by piece or color" aria-label="Search pieces">
   <div class="grid" id="grid"></div>
 </section>
 
-<section id="v-cesto" hidden>
-  <h2>Cesto y lavado</h2>
-  <div class="stats" id="cestoStats"></div>
-  <div class="row"><button class="pri" id="washAll">Ya lavé todo</button><button id="washSel" disabled>Lavar seleccionadas</button></div>
-  <div class="sec"><h3>En el cesto</h3><div class="list" id="basket"></div></div>
-  <div class="sec"><h3>Se están ensuciando</h3><p class="muted">Prendas de varias puestas. La barra se llena con cada uso; al llenarse, la app te avisa.</p><div class="list" id="filling"></div></div>
+<section id="v-laundry" hidden>
+  <h2>Laundry</h2>
+  <div class="stats" id="laundryStats"></div>
+  <div class="row"><button class="pri" id="washAll">Laundry’s done</button><button id="washSel" disabled>Wash selected</button></div>
+  <div class="sec"><h3>In the basket</h3><div class="list" id="basket"></div></div>
+  <div class="sec"><h3>Getting worn</h3><p class="muted">Pieces you can wear more than once. The bar fills with each wear; when it’s full, the app lets you know.</p><div class="list" id="filling"></div></div>
 </section>
 
 <style>
@@ -177,9 +177,9 @@ h2{font-size:clamp(26px,3.5vw,34px);margin-bottom:6px}
 .bars .b{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 2.5em;gap:10px;align-items:center;font-size:14px}
 .bars .b i{display:block;height:10px;border-radius:5px;background:var(--olive)}
 </style>
-<section id="v-historial" hidden>
-  <h2>Historial de outfits</h2>
-  <p class="muted">Marca con "Me encantó" lo que te gustó más de lo normal: la app repite más esas combinaciones.</p>
+<section id="v-history" hidden>
+  <h2>Outfit history</h2>
+  <p class="muted">Tap "Loved it" on outfits you liked more than usual: the app repeats those combinations more often.</p>
   <div class="list" id="hist"></div>
   <div class="sec" id="usage"></div>
 </section>
@@ -191,33 +191,33 @@ h2{font-size:clamp(26px,3.5vw,34px);margin-bottom:6px}
 .step b{width:2.2em;text-align:center}
 .rules{display:grid;gap:10px;padding-left:20px}
 </style>
-<section id="v-reglas" hidden>
-  <h2>Reglas de la app</h2>
+<section id="v-rules" hidden>
+  <h2>How the app decides</h2>
   <ol class="rules">
-    <li>Playeras, camisas y polos: 1 día y al cesto. Calcetas café y crema: igual, máximo 1 vez hasta lavarlas.</li>
-    <li>Pantalones, hoodies y suéteres: cuentan puestas y te avisan al llegar al límite de abajo. Puedes decir "aguanta 2 más".</li>
-    <li>Nunca el mismo pantalón dos días seguidos.</li>
-    <li>Una combinación exacta no se repite en 7 días: la del lunes vuelve, como pronto, el martes de la otra semana.</li>
-    <li>La ropa bonita (camisa tejida, polo tejido, suéteres trenzados, abrigo) solo sale con "Verme mejor", o en Cita y Evento.</li>
-    <li>Calcetas café y crema: la app decide cuándo sí (citas, eventos, "Verme mejor", salidas arregladas o cuando combinan perfecto y llevas tiempo sin usarlas). Puedes forzarlas desde el botón de calcetines.</li>
-    <li>Camisas VantTec solo en el plan VantTec; el cargo solo en Modo táctico. El suéter de FIRST nunca sale solo: elígelo a mano.</li>
-    <li>Un solo color fuerte por outfit, un solo estampado de cuadros, y contraste entre arriba y abajo.</li>
-    <li>En el Tec ya cuentas con la mochila y el termo; la bufanda sale solo si hace frío y combina.</li>
-    <li>Clima: calcula tu día de 6 am a 10 pm. Si empieza frío y se calienta, elige capas que te puedas quitar, con una base que se vea bien sola; si va a llover hoy o llovió ayer (charcos), evita los tenis blancos y el pantalón crudo.</li>
+    <li>Tees, shirts and polos: one day, then into the laundry. Brown and cream socks: same, once per wash.</li>
+    <li>Pants, hoodies and sweaters count their wears and warn you when they reach the limits below. You can say "2 more wears".</li>
+    <li>Never the same pants two days in a row.</li>
+    <li>An exact combination doesn’t repeat within 7 days: Monday’s outfit can come back next Tuesday at the earliest.</li>
+    <li>The nicer pieces (knit shirt, knit polo, cable-knit sweaters, overcoat) only show up with "Dress up", or on Date and Event plans.</li>
+    <li>Brown and cream socks: the app decides when they’re worth it (dates, events, "Dress up", sharp hangout outfits, or when they match perfectly and you haven’t worn them in a while). You can force them from the socks button.</li>
+    <li>VantTec shirts only on the VantTec plan; cargo pants only in Tactical mode. The FIRST sweater is never suggested: pick it by hand.</li>
+    <li>One bold color per outfit, one plaid at most, and contrast between top and bottom.</li>
+    <li>At the Tec you already carry your backpack and bottle; the scarf only shows up when it’s cold and matches.</li>
+    <li>Weather: it plans your day from 6 am to 10 pm. If it starts cold and warms up, it picks layers you can take off, with a base that looks good on its own. If it’s raining today or rained yesterday (puddles), it avoids the white sneakers and light pants.</li>
   </ol>
-  <div class="sec"><h3>Límite de puestas antes de lavar</h3><div id="ths"></div></div>
-  <div class="sec"><h3>Ubicación para el clima</h3><p><span id="locName"></span></p><div class="row"><button id="tecLoc">Tec de Monterrey</button><button id="myLoc">Usar mi ubicación</button></div></div>
-  <div class="sec" id="ghBox"><h3>Sincronizar celular y compu con GitHub</h3>
-    <p class="muted">Pega un token de GitHub con permiso solo de Gists. La app guarda tus datos en un Gist privado y los lee desde cualquier dispositivo. El token se queda en este dispositivo.</p>
+  <div class="sec"><h3>Wears before washing</h3><div id="ths"></div></div>
+  <div class="sec"><h3>Location for the weather</h3><p><span id="locName"></span></p><div class="row"><button id="tecLoc">Tec de Monterrey</button><button id="myLoc">Use my location</button></div></div>
+  <div class="sec" id="ghBox"><h3>Sync phone and computer with GitHub</h3>
+    <p class="muted">Paste a GitHub token with Gists permission only. The app saves your data to a private Gist and reads it from any device. The token stays on this device.</p>
     <p id="ghState"></p>
-    <div class="row"><input class="search" id="ghTok" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Token de GitHub" style="margin:0"><button id="ghGo">Conectar</button><button id="ghOff">Desconectar</button></div>
+    <div class="row"><input class="search" id="ghTok" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="GitHub token" style="margin:0"><button id="ghGo">Connect</button><button id="ghOff">Disconnect</button></div>
   </div>
-  <div class="sec"><h3>Importar respaldo</h3><p class="muted">Para pasar tus datos de una versión a otra: en la vieja toca "Copiar respaldo" y pégalo aquí.</p>
-    <textarea id="impTxt" aria-label="Respaldo" rows="3" style="width:100%;font:14px/1.4 monospace;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card);color:var(--ink)"></textarea>
-    <div class="row" style="margin-top:8px"><button id="impGo">Importar</button></div></div>
-  <div class="sec"><h3>Datos</h3>
+  <div class="sec"><h3>Import a backup</h3><p class="muted">To move your data between versions: tap "Copy backup" in the old one and paste it here.</p>
+    <textarea id="impTxt" aria-label="Backup" rows="3" style="width:100%;font:14px/1.4 monospace;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card);color:var(--ink)"></textarea>
+    <div class="row" style="margin-top:8px"><button id="impGo">Import</button></div></div>
+  <div class="sec"><h3>Data</h3>
     <p class="muted" id="dataNote"></p>
-    <div class="row"><button id="copyBk">Copiar respaldo</button><button id="reset">Borrar todo y empezar de cero</button></div>
+    <div class="row"><button id="copyBk">Copy backup</button><button id="reset">Erase everything and start over</button></div>
   </div>
 </section>
 </main>
@@ -242,7 +242,7 @@ h2{font-size:clamp(26px,3.5vw,34px);margin-bottom:6px}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px)}
 #toast button{background:transparent;color:var(--bg);border-color:var(--mute);min-height:38px}
 </style>
-<div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="hd"><h3 id="shT"></h3><button id="shX" class="ghost">Cerrar</button></div><div id="shB"></div></div></div>
+<div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="hd"><h3 id="shT"></h3><button id="shX" class="ghost">Close</button></div><div id="shB"></div></div></div>
 <div id="toast" hidden role="status"><span id="toastM"></span><button id="toastB" hidden></button></div>
 
 <script src="engine.js"></script>

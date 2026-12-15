@@ -1,102 +1,102 @@
-/* Motor de outfits de Eric: inventario, reglas y puntuación. Sin DOM: se prueba en Node. */
+/* OutfitCreator engine: wardrobe, rules and scoring. No DOM, so it can be tested with Node. */
 (function (root) {
 'use strict';
 
-// ---------- Inventario (de ClosetParaSalir) ----------
-// r: roles · lt: tipo de capa (open | hood | crew | zip | mock) · f: formalidad 1-5 · w: abrigo
-// g: grupo de lavado · tier: normal | bonito | vanttec | tactico | fuera
+// ---------- Wardrobe ----------
+// r: roles · lt: layer type (open | hood | crew | zip | mock) · f: formality 1-5 · w: warmth 0-3
+// g: laundry group · tier: normal | nice | vanttec | tactical | manual
 const I = (id, n, cat, o) => Object.assign({ id, n, cat, pat: 'solid', w: 0, f: 2, like: 10, fit: 10, tier: 'normal', r: [] }, o);
 const ITEMS = [
-  I('t1', 'Playera oliva', 'Playera', { r: ['base'], fam: 'olive', L: 45, tex: 'algodón', g: 'top', like: 9, fit: 8, note: 'Te queda un poco ajustada.' }),
-  I('t2', 'Playera oliva con logo', 'Playera', { r: ['base'], fam: 'olive', L: 42, pat: 'logo', tex: 'algodón', g: 'top' }),
-  I('t3', 'Playera olivo jaspeada', 'Playera', { r: ['base'], fam: 'olive', L: 40, tex: 'algodón jaspeado (heather)', g: 'top' }),
-  I('t4', 'Playera crema', 'Playera', { r: ['base'], fam: 'cream', L: 88, tex: 'algodón', g: 'top', fit: 9, light: true }),
-  I('t5', 'Playera khaki con bolsa', 'Playera', { r: ['base'], fam: 'khaki', L: 68, pat: 'logo', tex: 'algodón grueso (Carhartt)', g: 'top', f: 1.8 }),
-  I('t6', 'Playera café chocolate', 'Playera', { r: ['base'], fam: 'brown', L: 25, tex: 'algodón', g: 'top' }),
-  I('t7', 'Playera café jaspeada', 'Playera', { r: ['base'], fam: 'brown', L: 32, tex: 'algodón jaspeado (heather)', g: 'top' }),
-  I('t8', 'Playera rojo ladrillo', 'Playera', { r: ['base'], fam: 'brick', L: 38, tex: 'algodón', g: 'top' }),
-  I('t9', 'Playera vino con logo', 'Playera', { r: ['base'], fam: 'burgundy', L: 22, pat: 'logo', tex: 'algodón', g: 'top', note: 'En tu archivo decía "Camisa", pero en la foto es playera.' }),
-  I('t10', 'Playera azul marino con bolsa', 'Playera', { r: ['base'], fam: 'navy', L: 18, pat: 'logo', tex: 'algodón grueso (Carhartt)', g: 'top', f: 1.8 }),
-  I('t11', 'Playera negra', 'Playera', { r: ['base'], fam: 'black', L: 8, tex: 'algodón', g: 'top' }),
-  I('c1', 'Camisa tejida café', 'Camisa', { r: ['base'], fam: 'brown', L: 25, pat: 'knit', tex: 'tejido texturizado (knit)', g: 'top', w: 0.5, f: 4, fit: 9, tier: 'bonito', note: 'Para cosas elegantes o cuando te quieres ver bien.' }),
-  I('c2', 'Camisa Oxford blanca', 'Camisa', { r: ['base', 'layer'], lt: 'open', fam: 'white', L: 92, tex: 'Oxford', g: 'top', w: 0.6, f: 3.2, light: true, note: 'Abierta sobre playera, o cerrada debajo de un suéter.' }),
-  I('c3', 'Franela a cuadros crema y café', 'Camisa', { r: ['base', 'layer'], lt: 'open', fam: 'cream', L: 68, pat: 'plaid', pal: ['cream', 'brown', 'black'], tex: 'franela (flannel)', g: 'top', w: 1, f: 2.5 }),
-  I('c4', 'Franela a cuadros crema y oliva', 'Camisa', { r: ['base', 'layer'], lt: 'open', fam: 'cream', L: 72, pat: 'plaid', pal: ['cream', 'olive', 'khaki'], tex: 'franela (flannel)', g: 'top', w: 1, f: 2.5, like: 9, fit: 9 }),
-  I('c5', 'Franela buffalo roja y negra', 'Camisa', { r: ['base', 'layer'], lt: 'open', fam: 'red', L: 35, pat: 'plaid', pal: ['red', 'black'], tex: 'franela (buffalo check)', g: 'top', w: 1, f: 2.2, like: 8, fit: 9, rare: true }),
-  I('o1', 'Overshirt tejida oliva', 'Suéter camisa', { r: ['layer'], lt: 'open', fam: 'olive', L: 42, tex: 'punto grueso (shacket)', g: 'ovs', w: 1.2, f: 2.8, like: 8, fit: 7 }),
-  I('o2', 'Overshirt tejida gris Oxford', 'Suéter camisa', { r: ['layer'], lt: 'open', fam: 'charcoal', L: 35, tex: 'punto grueso (shacket)', g: 'ovs', w: 1.2, f: 2.8, like: 8, fit: 7 }),
-  I('o3', 'Camisa a cuadros beige con capucha', 'Suéter camisa', { r: ['layer'], lt: 'open', fam: 'camel', L: 65, pat: 'plaid', pal: ['camel', 'cream', 'brown'], tex: 'franela con capucha', g: 'ovs', w: 1, f: 2, like: 8, fit: 7 }),
-  I('v1', 'Camisa VantTec manga larga', 'VantTec', { r: ['base'], fam: 'navy', L: 15, pat: 'logo', tex: 'tela técnica', g: 'top', f: 2.8, tier: 'vanttec' }),
-  I('v2', 'Polo VantTec', 'VantTec', { r: ['base'], fam: 'navy', L: 15, pat: 'logo', tex: 'piqué', g: 'top', f: 2.5, tier: 'vanttec' }),
-  I('h1', 'Hoodie negra The North Face', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'black', L: 10, pat: 'logo', tex: 'felpa (fleece)', g: 'hoodie', w: 2, f: 1.3, like: 8, fit: 7 }),
-  I('h2', 'Hoodie azul marino con gráfico', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'navy', L: 18, pat: 'graphic', tex: 'felpa', g: 'hoodie', w: 2, f: 1 }),
-  I('h3', 'Hoodie camel', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'camel', L: 62, tex: 'felpa', g: 'hoodie', w: 2, f: 1.4, like: 8, fit: 9 }),
-  I('h4', 'Hoodie café oscuro', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'brown', L: 18, tex: 'felpa', g: 'hoodie', w: 2, f: 1.5 }),
-  I('h5', 'Hoodie crema The North Face', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'cream', L: 88, pat: 'logo', tex: 'felpa', g: 'hoodie', w: 2, f: 1.4 }),
-  I('s1', 'Quarter-zip verde The North Face', 'Suéter', { r: ['layer'], lt: 'zip', fam: 'sage', L: 50, pat: 'logo', tex: 'fleece deportivo', g: 'sweat', w: 1.6, f: 1.5, like: 8, fit: 8 }),
-  I('s2', 'Crewneck oliva', 'Suéter', { r: ['layer'], lt: 'crew', fam: 'olive', L: 48, tex: 'sudadera (sweatshirt)', g: 'sweat', w: 2, f: 1.9, like: 9, fit: 8 }),
-  I('s3', 'Crewneck Québec verde', 'Suéter', { r: ['layer'], lt: 'crew', fam: 'olive', L: 40, pat: 'graphic', tex: 'sudadera (sweatshirt)', g: 'sweat', w: 2, f: 1.5 }),
-  I('s4', 'Crewneck ciruela', 'Suéter', { r: ['layer'], lt: 'crew', fam: 'plum', L: 22, tex: 'sudadera (sweatshirt)', g: 'sweat', w: 2, f: 2.1 }),
-  I('s5', 'Quarter-zip fleece negra', 'Suéter', { r: ['layer'], lt: 'zip', fam: 'black', L: 10, tex: 'fleece suave (tipo pijama)', g: 'sweat', w: 2, f: 1.6, like: 9, fit: 9 }),
-  I('s6', 'Quarter-zip fleece gris', 'Suéter', { r: ['layer'], lt: 'zip', fam: 'gray', L: 50, tex: 'fleece suave (tipo pijama)', g: 'sweat', w: 2, f: 1.6, like: 9, fit: 9 }),
-  I('s7', 'Quarter-zip roja Tommy', 'Suéter', { r: ['layer'], lt: 'zip', fam: 'red', L: 45, tex: 'sudadera', g: 'sweat', w: 2, f: 2.4, like: 9, rare: true, note: 'Es muy rojo: sale poco y con neutros.' }),
-  I('s8', 'Quarter-zip vino Tommy', 'Suéter', { r: ['layer'], lt: 'zip', fam: 'burgundy', L: 20, tex: 'sudadera', g: 'sweat', w: 2, f: 2.5, repair: true, note: 'Se tiene que arreglar.' }),
-  I('s9', 'Quarter-zip gris FIRST', 'Suéter', { r: ['layer'], lt: 'zip', fam: 'gray', L: 75, pat: 'graphic', tex: 'sudadera', g: 'sweat', w: 2, f: 1.4, like: 9, fit: 9, tier: 'fuera', repair: true, note: 'No sale en recomendaciones. Cuando esté arreglado, elígelo a mano con "Cambiar".' }),
-  I('k1', 'Suéter trenzado verde (quarter-zip)', 'Suéter', { r: ['layer'], lt: 'zip', fam: 'green', L: 25, pat: 'cable', tex: 'punto trenzado (cable knit)', g: 'knit', w: 2, f: 3.6, tier: 'bonito' }),
-  I('k2', 'Suéter trenzado crema', 'Suéter', { r: ['layer'], lt: 'crew', fam: 'cream', L: 88, pat: 'cable', tex: 'punto trenzado (cable knit)', g: 'knit', w: 2, f: 3.6, tier: 'bonito' }),
-  I('k3', 'Suéter azul marino Tommy', 'Suéter', { r: ['layer'], lt: 'crew', fam: 'navy', L: 15, tex: 'punto fino', g: 'knit', w: 1.8, f: 3.2, like: 9, fit: 8, note: 'Ya te queda un poco corto.' }),
-  I('k4', 'Suéter negro cuello alto', 'Suéter', { r: ['layer'], lt: 'mock', fam: 'black', L: 8, tex: 'punto fino (mock neck)', g: 'mock', w: 1.8, f: 3.4, like: 8, fit: 7, note: 'Te queda justo.' }),
-  I('k5', 'Suéter gris cuello alto', 'Suéter', { r: ['layer'], lt: 'mock', fam: 'gray', L: 55, tex: 'punto fino (mock neck)', g: 'mock', w: 1.8, f: 3.4, like: 9, fit: 7, note: 'Te queda justo.' }),
-  I('k6', 'Suéter vino cuello alto', 'Suéter', { r: ['layer'], lt: 'mock', fam: 'burgundy', L: 22, tex: 'punto fino (mock neck)', g: 'mock', w: 1.8, f: 3.4, like: 9, fit: 7, note: 'Te queda justo.' }),
-  I('c6', 'Polo tejido crema', 'Camisa', { r: ['base'], fam: 'cream', L: 88, pat: 'knit', tex: 'punto acanalado (rib knit)', g: 'top', f: 4, fit: 9, tier: 'bonito', light: true, note: 'Para cosas elegantes o cuando te quieres ver bien.' }),
-  I('j1', 'Puffer verde salvia', 'Chamarra', { r: ['outer'], fam: 'sage', L: 55, tex: 'nylon acolchado', g: 'coat', w: 3, f: 2 }),
-  I('j2', 'Trucker Levi’s a cuadros con borrego', 'Chamarra', { r: ['outer'], fam: 'brown', L: 30, pat: 'plaid', pal: ['brown', 'black', 'camel'], tex: 'lana a cuadros + sherpa', g: 'light', w: 2, f: 2.4 }),
-  I('a1', 'Abrigo negro de lana', 'Abrigo', { r: ['outer'], fam: 'black', L: 10, tex: 'lana', g: 'coat', w: 2.5, f: 4.5, like: 8, fit: 8, tier: 'bonito' }),
-  I('j3', 'Puffer azul marino The North Face', 'Chamarra', { r: ['outer'], fam: 'navy', L: 12, tex: 'nylon acolchado', g: 'coat', w: 2, f: 2, like: 9, fit: 9, note: 'Para cuando no hace tanto frío.' }),
-  I('l1', 'Bomber gris', 'Chamarra ligera', { r: ['outer'], fam: 'charcoal', L: 40, tex: 'nylon ligero', g: 'light', w: 1, f: 2.8, like: 9, fit: 8, note: 'En tu archivo era "Suéter"; funciona como chamarra ligera.' }),
-  I('l2', 'Chamarra oliva con capucha', 'Chamarra ligera', { r: ['outer'], fam: 'olive', L: 40, tex: 'algodón tipo utility', g: 'light', w: 1.2, f: 2.2, like: 8, fit: 8, note: 'En tu archivo era "Suéter"; funciona como chamarra ligera.' }),
-  I('j4', 'Puffer plateado reflejante', 'Chamarra', { r: ['outer'], fam: 'silver', L: 80, pat: 'reflect', tex: 'nylon reflejante', g: 'coat', w: 3, f: 1.5, like: 8, fit: 8, rare: true }),
-  I('p1', 'Jeans deslavados', 'Pantalón', { r: ['bottom'], fam: 'denimL', L: 70, tex: 'mezclilla clara', g: 'jeansL', f: 2.2, fit: 9, hem: true, note: 'Bastilla pendiente. Se puede usar mientras: dale un dobladillo pequeño con tenis.' }),
-  I('p2', 'Jeans oscuros', 'Pantalón', { r: ['bottom'], fam: 'denimD', L: 22, tex: 'mezclilla oscura', g: 'jeans', f: 2.8 }),
-  I('p3', 'Jeans crudo (ecru)', 'Pantalón', { r: ['bottom'], fam: 'ecru', L: 82, tex: 'mezclilla cruda', g: 'jeansL', f: 2.8 }),
-  I('p4', 'Pantalón carpenter café', 'Pantalón', { r: ['bottom'], fam: 'brown', L: 35, tex: 'lona (canvas)', g: 'pants', f: 2.2 }),
-  I('p5', 'Cargo gris', 'Pantalón', { r: ['bottom'], fam: 'gray', L: 50, tex: 'cargo', g: 'pants', f: 1.3, like: 9, fit: 9, tier: 'tactico', note: 'Solo en Modo táctico.' }),
-  I('z1', 'Tenis verde olivo', 'Tenis', { r: ['shoes'], fam: 'olive', L: 35, tex: 'piel sintética', f: 2.3 }),
-  I('z2', 'Botas chukka café', 'Tenis', { r: ['shoes'], fam: 'brown', L: 35, tex: 'piel', f: 3.3 }),
-  I('z3', 'Air Max 90 blancos', 'Tenis', { r: ['shoes'], fam: 'white', L: 95, tex: 'piel', f: 2 }),
-  I('x1', 'Calcetines café', 'Calcetines', { r: ['socks'], fam: 'brown', L: 35, g: 'sock', tier: 'bonito', note: 'Solo 1 par.' }),
-  I('x2', 'Calcetines crema', 'Calcetines', { r: ['socks'], fam: 'cream', L: 85, g: 'sock', tier: 'bonito', note: 'Solo 1 par.' }),
-  I('x3', 'Calcetines negros', 'Calcetines', { r: ['socks'], fam: 'black', L: 10, note: 'Los de diario (unos 14 pares).' }),
-  I('x4', 'Calcetines blancos', 'Calcetines', { r: ['socks'], fam: 'white', L: 90, like: 7, fit: 8, note: 'Unos 5 pares, ya viejos: de respaldo.' }),
-  I('w1', 'Reloj dorado, carátula verde', 'Accesorio', { r: ['acc'], fam: 'brown', fit: 8, note: 'Te queda un poco grande; con el gym puede quedar mejor.' }),
-  I('b1', 'Cinturón café de piel', 'Accesorio', { r: ['acc'], fam: 'brown' }),
-  I('g1', 'Lentes', 'Accesorio', { r: ['acc'], fam: 'green' }),
-  I('f1', 'Bufanda verde olivo', 'Accesorio', { r: ['scarf'], fam: 'olive', L: 25, tex: 'tejido' }),
-  I('m1', 'Mochila The North Face', 'Tec', { r: ['tec'], fam: 'olive' }),
-  I('m2', 'Termo Owala', 'Tec', { r: ['tec'], fam: 'sage' }),
+  I('t1', 'Olive tee', 'Tee', { r: ['base'], fam: 'olive', L: 45, tex: 'cotton', g: 'top', like: 9, fit: 8, note: 'Fits a little snug.' }),
+  I('t2', 'Olive logo tee', 'Tee', { r: ['base'], fam: 'olive', L: 42, pat: 'logo', tex: 'cotton', g: 'top' }),
+  I('t3', 'Heather olive tee', 'Tee', { r: ['base'], fam: 'olive', L: 40, tex: 'heather cotton', g: 'top' }),
+  I('t4', 'Cream tee', 'Tee', { r: ['base'], fam: 'cream', L: 88, tex: 'cotton', g: 'top', fit: 9, light: true }),
+  I('t5', 'Khaki pocket tee', 'Tee', { r: ['base'], fam: 'khaki', L: 68, pat: 'logo', tex: 'heavyweight cotton (Carhartt)', g: 'top', f: 1.8 }),
+  I('t6', 'Chocolate brown tee', 'Tee', { r: ['base'], fam: 'brown', L: 25, tex: 'cotton', g: 'top' }),
+  I('t7', 'Heather brown tee', 'Tee', { r: ['base'], fam: 'brown', L: 32, tex: 'heather cotton', g: 'top' }),
+  I('t8', 'Brick red tee', 'Tee', { r: ['base'], fam: 'brick', L: 38, tex: 'cotton', g: 'top' }),
+  I('t9', 'Burgundy logo tee', 'Tee', { r: ['base'], fam: 'burgundy', L: 22, pat: 'logo', tex: 'cotton', g: 'top', note: 'Listed as a shirt in the original file, but the photo shows a tee.' }),
+  I('t10', 'Navy pocket tee', 'Tee', { r: ['base'], fam: 'navy', L: 18, pat: 'logo', tex: 'heavyweight cotton (Carhartt)', g: 'top', f: 1.8 }),
+  I('t11', 'Black tee', 'Tee', { r: ['base'], fam: 'black', L: 8, tex: 'cotton', g: 'top' }),
+  I('c1', 'Brown knit shirt', 'Shirt', { r: ['base'], fam: 'brown', L: 25, pat: 'knit', tex: 'textured knit', g: 'top', w: 0.5, f: 4, fit: 9, tier: 'nice', note: 'For dressy plans or when you want to look sharp.' }),
+  I('c2', 'White Oxford shirt', 'Shirt', { r: ['base', 'layer'], lt: 'open', fam: 'white', L: 92, tex: 'Oxford cloth', g: 'top', w: 0.6, f: 3.2, light: true, note: 'Worn open over a tee, or buttoned under a sweater.' }),
+  I('c3', 'Cream and brown flannel', 'Shirt', { r: ['base', 'layer'], lt: 'open', fam: 'cream', L: 68, pat: 'plaid', pal: ['cream', 'brown', 'black'], tex: 'flannel', g: 'top', w: 1, f: 2.5 }),
+  I('c4', 'Cream and olive flannel', 'Shirt', { r: ['base', 'layer'], lt: 'open', fam: 'cream', L: 72, pat: 'plaid', pal: ['cream', 'olive', 'khaki'], tex: 'flannel', g: 'top', w: 1, f: 2.5, like: 9, fit: 9 }),
+  I('c5', 'Red and black buffalo flannel', 'Shirt', { r: ['base', 'layer'], lt: 'open', fam: 'red', L: 35, pat: 'plaid', pal: ['red', 'black'], tex: 'buffalo check flannel', g: 'top', w: 1, f: 2.2, like: 8, fit: 9, rare: true }),
+  I('o1', 'Olive knit overshirt', 'Shirt jacket', { r: ['layer'], lt: 'open', fam: 'olive', L: 42, tex: 'heavy knit (shacket)', g: 'ovs', w: 1.2, f: 2.8, like: 8, fit: 7 }),
+  I('o2', 'Charcoal knit overshirt', 'Shirt jacket', { r: ['layer'], lt: 'open', fam: 'charcoal', L: 35, tex: 'heavy knit (shacket)', g: 'ovs', w: 1.2, f: 2.8, like: 8, fit: 7 }),
+  I('o3', 'Beige hooded plaid shirt', 'Shirt jacket', { r: ['layer'], lt: 'open', fam: 'camel', L: 65, pat: 'plaid', pal: ['camel', 'cream', 'brown'], tex: 'hooded flannel', g: 'ovs', w: 1, f: 2, like: 8, fit: 7 }),
+  I('v1', 'VantTec long-sleeve shirt', 'VantTec', { r: ['base'], fam: 'navy', L: 15, pat: 'logo', tex: 'technical fabric', g: 'top', f: 2.8, tier: 'vanttec' }),
+  I('v2', 'VantTec polo', 'VantTec', { r: ['base'], fam: 'navy', L: 15, pat: 'logo', tex: 'piqué', g: 'top', f: 2.5, tier: 'vanttec' }),
+  I('h1', 'Black The North Face hoodie', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'black', L: 10, pat: 'logo', tex: 'fleece', g: 'hoodie', w: 2, f: 1.3, like: 8, fit: 7 }),
+  I('h2', 'Navy graphic hoodie', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'navy', L: 18, pat: 'graphic', tex: 'fleece', g: 'hoodie', w: 2, f: 1 }),
+  I('h3', 'Camel hoodie', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'camel', L: 62, tex: 'fleece', g: 'hoodie', w: 2, f: 1.4, like: 8, fit: 9 }),
+  I('h4', 'Dark brown hoodie', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'brown', L: 18, tex: 'fleece', g: 'hoodie', w: 2, f: 1.5 }),
+  I('h5', 'Cream The North Face hoodie', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'cream', L: 88, pat: 'logo', tex: 'fleece', g: 'hoodie', w: 2, f: 1.4 }),
+  I('s1', 'Green The North Face quarter-zip', 'Sweater', { r: ['layer'], lt: 'zip', fam: 'sage', L: 50, pat: 'logo', tex: 'athletic fleece', g: 'sweat', w: 1.6, f: 1.5, like: 8, fit: 8 }),
+  I('s2', 'Olive crewneck', 'Sweater', { r: ['layer'], lt: 'crew', fam: 'olive', L: 48, tex: 'sweatshirt', g: 'sweat', w: 2, f: 1.9, like: 9, fit: 8 }),
+  I('s3', 'Green Québec crewneck', 'Sweater', { r: ['layer'], lt: 'crew', fam: 'olive', L: 40, pat: 'graphic', tex: 'sweatshirt', g: 'sweat', w: 2, f: 1.5 }),
+  I('s4', 'Plum crewneck', 'Sweater', { r: ['layer'], lt: 'crew', fam: 'plum', L: 22, tex: 'sweatshirt', g: 'sweat', w: 2, f: 2.1 }),
+  I('s5', 'Black fleece quarter-zip', 'Sweater', { r: ['layer'], lt: 'zip', fam: 'black', L: 10, tex: 'soft fleece (loungewear feel)', g: 'sweat', w: 2, f: 1.6, like: 9, fit: 9 }),
+  I('s6', 'Gray fleece quarter-zip', 'Sweater', { r: ['layer'], lt: 'zip', fam: 'gray', L: 50, tex: 'soft fleece (loungewear feel)', g: 'sweat', w: 2, f: 1.6, like: 9, fit: 9 }),
+  I('s7', 'Red Tommy quarter-zip', 'Sweater', { r: ['layer'], lt: 'zip', fam: 'red', L: 45, tex: 'sweatshirt', g: 'sweat', w: 2, f: 2.4, like: 9, rare: true, note: 'Very bright red: shows up rarely and only with neutrals.' }),
+  I('s8', 'Burgundy Tommy quarter-zip', 'Sweater', { r: ['layer'], lt: 'zip', fam: 'burgundy', L: 20, tex: 'sweatshirt', g: 'sweat', w: 2, f: 2.5, repair: true, note: 'Needs repair.' }),
+  I('s9', 'Gray FIRST quarter-zip', 'Sweater', { r: ['layer'], lt: 'zip', fam: 'gray', L: 75, pat: 'graphic', tex: 'sweatshirt', g: 'sweat', w: 2, f: 1.4, like: 9, fit: 9, tier: 'manual', repair: true, note: 'Never suggested automatically. Once repaired, pick it by hand with "Swap".' }),
+  I('k1', 'Green cable-knit quarter-zip', 'Sweater', { r: ['layer'], lt: 'zip', fam: 'green', L: 25, pat: 'cable', tex: 'cable knit', g: 'knit', w: 2, f: 3.6, tier: 'nice' }),
+  I('k2', 'Cream cable-knit sweater', 'Sweater', { r: ['layer'], lt: 'crew', fam: 'cream', L: 88, pat: 'cable', tex: 'cable knit', g: 'knit', w: 2, f: 3.6, tier: 'nice' }),
+  I('k3', 'Navy Tommy sweater', 'Sweater', { r: ['layer'], lt: 'crew', fam: 'navy', L: 15, tex: 'fine knit', g: 'knit', w: 1.8, f: 3.2, like: 9, fit: 8, note: 'Getting a little short on you.' }),
+  I('k4', 'Black mock neck sweater', 'Sweater', { r: ['layer'], lt: 'mock', fam: 'black', L: 8, tex: 'fine knit (mock neck)', g: 'mock', w: 1.8, f: 3.4, like: 8, fit: 7, note: 'Fits snug.' }),
+  I('k5', 'Gray mock neck sweater', 'Sweater', { r: ['layer'], lt: 'mock', fam: 'gray', L: 55, tex: 'fine knit (mock neck)', g: 'mock', w: 1.8, f: 3.4, like: 9, fit: 7, note: 'Fits snug.' }),
+  I('k6', 'Burgundy mock neck sweater', 'Sweater', { r: ['layer'], lt: 'mock', fam: 'burgundy', L: 22, tex: 'fine knit (mock neck)', g: 'mock', w: 1.8, f: 3.4, like: 9, fit: 7, note: 'Fits snug.' }),
+  I('c6', 'Cream knit polo', 'Shirt', { r: ['base'], fam: 'cream', L: 88, pat: 'knit', tex: 'rib knit', g: 'top', f: 4, fit: 9, tier: 'nice', light: true, note: 'For dressy plans or when you want to look sharp.' }),
+  I('j1', 'Sage green puffer', 'Jacket', { r: ['outer'], fam: 'sage', L: 55, tex: 'quilted nylon', g: 'coat', w: 3, f: 2 }),
+  I('j2', 'Levi’s plaid sherpa trucker', 'Jacket', { r: ['outer'], fam: 'brown', L: 30, pat: 'plaid', pal: ['brown', 'black', 'camel'], tex: 'plaid wool + sherpa', g: 'light', w: 2, f: 2.4 }),
+  I('a1', 'Black wool overcoat', 'Coat', { r: ['outer'], fam: 'black', L: 10, tex: 'wool', g: 'coat', w: 2.5, f: 4.5, like: 8, fit: 8, tier: 'nice' }),
+  I('j3', 'Navy The North Face puffer', 'Jacket', { r: ['outer'], fam: 'navy', L: 12, tex: 'quilted nylon', g: 'coat', w: 2, f: 2, like: 9, fit: 9, note: 'For when it’s not that cold.' }),
+  I('l1', 'Gray bomber', 'Light jacket', { r: ['outer'], fam: 'charcoal', L: 40, tex: 'light nylon', g: 'light', w: 1, f: 2.8, like: 9, fit: 8, note: 'Listed as a sweater in the original file; it works as a light jacket.' }),
+  I('l2', 'Olive hooded jacket', 'Light jacket', { r: ['outer'], fam: 'olive', L: 40, tex: 'utility cotton', g: 'light', w: 1.2, f: 2.2, like: 8, fit: 8, note: 'Listed as a sweater in the original file; it works as a light jacket.' }),
+  I('j4', 'Silver reflective puffer', 'Jacket', { r: ['outer'], fam: 'silver', L: 80, pat: 'reflect', tex: 'reflective nylon', g: 'coat', w: 3, f: 1.5, like: 8, fit: 8, rare: true }),
+  I('p1', 'Light wash jeans', 'Pants', { r: ['bottom'], fam: 'denimL', L: 70, tex: 'light denim', g: 'jeansL', f: 2.2, fit: 9, hem: true, note: 'Hem needs shortening. Wearable meanwhile: give them a small cuff with sneakers.' }),
+  I('p2', 'Dark wash jeans', 'Pants', { r: ['bottom'], fam: 'denimD', L: 22, tex: 'dark denim', g: 'jeans', f: 2.8 }),
+  I('p3', 'Ecru jeans', 'Pants', { r: ['bottom'], fam: 'ecru', L: 82, tex: 'ecru denim', g: 'jeansL', f: 2.8 }),
+  I('p4', 'Brown carpenter pants', 'Pants', { r: ['bottom'], fam: 'brown', L: 35, tex: 'canvas', g: 'pants', f: 2.2 }),
+  I('p5', 'Gray cargo pants', 'Pants', { r: ['bottom'], fam: 'gray', L: 50, tex: 'cargo', g: 'pants', f: 1.3, like: 9, fit: 9, tier: 'tactical', note: 'Tactical mode only.' }),
+  I('z1', 'Olive sneakers', 'Shoes', { r: ['shoes'], fam: 'olive', L: 35, tex: 'synthetic leather', f: 2.3 }),
+  I('z2', 'Brown chukka boots', 'Shoes', { r: ['shoes'], fam: 'brown', L: 35, tex: 'leather', f: 3.3 }),
+  I('z3', 'White Air Max 90', 'Shoes', { r: ['shoes'], fam: 'white', L: 95, tex: 'leather', f: 2 }),
+  I('x1', 'Brown socks', 'Socks', { r: ['socks'], fam: 'brown', L: 35, g: 'sock', tier: 'nice', note: 'Only one pair.' }),
+  I('x2', 'Cream socks', 'Socks', { r: ['socks'], fam: 'cream', L: 85, g: 'sock', tier: 'nice', note: 'Only one pair.' }),
+  I('x3', 'Black socks', 'Socks', { r: ['socks'], fam: 'black', L: 10, note: 'Everyday pairs (about 14).' }),
+  I('x4', 'White socks', 'Socks', { r: ['socks'], fam: 'white', L: 90, like: 7, fit: 8, note: 'About 5 older pairs: backup only.' }),
+  I('w1', 'Gold watch, green dial', 'Accessory', { r: ['acc'], fam: 'brown', fit: 8, note: 'A bit large on the wrist; may fit better as you build up at the gym.' }),
+  I('b1', 'Brown leather belt', 'Accessory', { r: ['acc'], fam: 'brown' }),
+  I('g1', 'Glasses', 'Accessory', { r: ['acc'], fam: 'green' }),
+  I('f1', 'Olive scarf', 'Accessory', { r: ['scarf'], fam: 'olive', L: 25, tex: 'knit' }),
+  I('m1', 'The North Face backpack', 'School gear', { r: ['school'], fam: 'olive' }),
+  I('m2', 'Owala bottle', 'School gear', { r: ['school'], fam: 'sage' }),
 ];
 const BY = Object.fromEntries(ITEMS.map(x => [x.id, x]));
 
 const GROUPS = {
-  top: { n: 'Playeras y camisas', th: 1 },
+  top: { n: 'Tees and shirts', th: 1 },
   ovs: { n: 'Overshirts', th: 3 },
   hoodie: { n: 'Hoodies', th: 4 },
-  sweat: { n: 'Sudaderas y quarter-zips', th: 4 },
-  knit: { n: 'Suéteres de punto', th: 3 },
-  mock: { n: 'Suéteres cuello alto', th: 2 },
-  light: { n: 'Chamarras ligeras', th: 8 },
-  coat: { n: 'Puffers y abrigo', th: 15 },
-  jeans: { n: 'Jeans oscuros', th: 6 },
-  jeansL: { n: 'Pantalones claros', th: 4 },
-  pants: { n: 'Pantalones de lona', th: 5 },
-  sock: { n: 'Calcetines especiales', th: 1 },
+  sweat: { n: 'Sweatshirts and quarter-zips', th: 4 },
+  knit: { n: 'Knit sweaters', th: 3 },
+  mock: { n: 'Mock neck sweaters', th: 2 },
+  light: { n: 'Light jackets', th: 8 },
+  coat: { n: 'Puffers and coat', th: 15 },
+  jeans: { n: 'Dark jeans', th: 6 },
+  jeansL: { n: 'Light pants', th: 4 },
+  pants: { n: 'Canvas pants', th: 5 },
+  sock: { n: 'Special socks', th: 1 },
 };
 
-const COLOR = { olive: 'verde olivo', brown: 'café', cream: 'crema', khaki: 'khaki', camel: 'camel', navy: 'azul marino', black: 'negro', gray: 'gris', charcoal: 'gris Oxford', white: 'blanco', ecru: 'crudo', denimL: 'mezclilla clara', denimD: 'mezclilla oscura', red: 'rojo', brick: 'rojo ladrillo', burgundy: 'vino', plum: 'ciruela', green: 'verde bosque', sage: 'verde salvia', silver: 'plateado' };
+const COLOR = { olive: 'olive', brown: 'brown', cream: 'cream', khaki: 'khaki', camel: 'camel', navy: 'navy', black: 'black', gray: 'gray', charcoal: 'charcoal', white: 'white', ecru: 'ecru', denimL: 'light denim', denimD: 'dark denim', red: 'red', brick: 'brick red', burgundy: 'burgundy', plum: 'plum', green: 'forest green', sage: 'sage green', silver: 'silver' };
 const ACCENT = new Set(['red', 'brick', 'burgundy', 'plum', 'green']);
 const GREENS = { olive: 1, green: 1, sage: 1 };
 
-// Compatibilidad entre colores (-2 choca … +2 combinación clásica)
+// Color compatibility (-2 clashes … +2 classic pairing)
 const P = {};
 const pairs = `olive cream 2,olive ecru 2,olive khaki 1.5,olive denimD 1.8,olive denimL 1.2,olive brown 1.6,olive camel 1.3,olive white 1.2,olive black 1,olive gray .8,olive navy .9,olive charcoal 1,olive burgundy 1,olive brick .5,olive red -1.5,olive plum .3,olive green -.6,olive sage -.4,olive silver -.5,
 brown cream 2,brown ecru 2,brown khaki 1.5,brown denimL 1.8,brown denimD 1.4,brown camel 1.2,brown white 1.3,brown navy 1.2,brown black -.6,brown gray .5,brown charcoal .3,brown burgundy .5,brown red -1,brown brick .3,brown plum .2,brown green 1.3,brown sage 1.2,brown silver -1,
@@ -122,143 +122,143 @@ function comp(x, y) {
   let s = 0, n = 0;
   for (const a of pa) for (const b of pb) { s += famComp(a, b); n++; }
   let v = s / n;
-  if (x.pal && !y.pal && x.pal.includes(y.fam)) v += 0.8; // repite un color del cuadro
+  if (x.pal && !y.pal && x.pal.includes(y.fam)) v += 0.8; // echoes a color from the plaid
   if (y.pal && !x.pal && y.pal.includes(x.fam)) v += 0.8;
   return v;
 }
 
-// ---------- Fechas ----------
+// ---------- Dates ----------
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
 const diffDays = (a, b) => Math.round((parse(a) - parse(b)) / 864e5);
 
-// ---------- Modos y clima ----------
+// ---------- Plans and weather ----------
 const MODES = {
-  tec: { n: 'Tec', f: 2.3 },
-  salida: { n: 'Salida', f: 2.6 },
-  cita: { n: 'Cita', f: 3.4, mejor: true },
-  evento: { n: 'Evento', f: 3.8, mejor: true },
+  school: { n: 'Tec', f: 2.3 },
+  hangout: { n: 'Hangout', f: 2.6 },
+  date: { n: 'Date', f: 3.4, dressUp: true },
+  event: { n: 'Event', f: 3.8, dressUp: true },
   vanttec: { n: 'VantTec', f: 2.5 },
-  tactico: { n: 'Modo táctico', f: 1.9 },
+  tactical: { n: 'Tactical', f: 1.9 },
 };
-const CLIMA = {
-  calor: { n: 'Calor', lo: 0, hi: 0.6 },
-  templado: { n: 'Templado', lo: 0, hi: 1.7 },
-  fresco: { n: 'Fresco', lo: 1.5, hi: 3.6 },
-  frio: { n: 'Frío', lo: 3.4, hi: 6 },
+const WEATHER = {
+  hot: { n: 'Hot', lo: 0, hi: 0.6 },
+  mild: { n: 'Mild', lo: 0, hi: 1.7 },
+  cool: { n: 'Cool', lo: 1.5, hi: 3.6 },
+  cold: { n: 'Cold', lo: 3.4, hi: 6 },
 };
 
-// ---------- Estado de prendas ----------
+// ---------- Item state ----------
 const thOf = (it, ctx) => (ctx.th && ctx.th[it.g]) || (GROUPS[it.g] ? GROUPS[it.g].th : 99);
 const st = (ctx, id) => ctx.items[id] || {};
 
-// Disponibilidad dura: cesto, arreglo, no disponible hoy
+// Hard availability: laundry basket, repair, unavailable today
 function blocked(id, ctx) {
   const it = BY[id], s = st(ctx, id);
-  if (s.basket) return 'En el cesto';
+  if (s.basket) return 'In the laundry';
   const rep = s.repair ?? it.repair;
-  if (rep) return 'En arreglo';
-  if (s.unavail === ctx.date) return 'No disponible hoy';
+  if (rep) return 'Needs repair';
+  if (s.unavail === ctx.date) return 'Unavailable today';
   return '';
 }
 
 function worn(log, date) { return log.filter(e => e.date === date); }
 
-// ¿Por qué no entra en las sugerencias automáticas? (regla suave que un pin puede saltar)
+// Why an item stays out of automatic suggestions (a soft rule that a pin can override)
 function soft(id, slot, ctx) {
   const it = BY[id], s = st(ctx, id);
-  if (it.tier === 'fuera') return 'Fuera de recomendaciones';
-  if (it.tier === 'vanttec' && ctx.mode !== 'vanttec') return 'Solo en eventos de VantTec';
-  if (it.tier === 'tactico' && ctx.mode !== 'tactico') return 'Solo en Modo táctico';
-  if (it.tier === 'bonito' && !ctx.mejor && it.r[0] !== 'socks') return 'Activa "Verme mejor" para usarla';
+  if (it.tier === 'manual') return 'Never suggested automatically';
+  if (it.tier === 'vanttec' && ctx.mode !== 'vanttec') return 'VantTec events only';
+  if (it.tier === 'tactical' && ctx.mode !== 'tactical') return 'Tactical mode only';
+  if (it.tier === 'nice' && !ctx.dressUp && it.r[0] !== 'socks') return 'Turn on "Dress up" to wear it';
   if (slot === 'bottom') {
     const yest = worn(ctx.log, addDays(ctx.date, -1));
-    if (yest.some(e => e.o.bottom === id)) return 'Lo usaste ayer';
-    if ((s.wears || 0) >= thOf(it, ctx) + 2 + (s.snooze || 0)) return 'Ya toca lavarlo';
+    if (yest.some(e => e.o.bottom === id)) return 'You wore them yesterday';
+    if ((s.wears || 0) >= thOf(it, ctx) + 2 + (s.snooze || 0)) return 'Due for a wash';
   }
-  if ((slot === 'layer' || slot === 'outer') && it.g !== 'top' && (s.wears || 0) >= thOf(it, ctx) + (s.snooze || 0)) return 'Ya toca lavarla';
+  if ((slot === 'layer' || slot === 'outer') && it.g !== 'top' && (s.wears || 0) >= thOf(it, ctx) + (s.snooze || 0)) return 'Due for a wash';
   return '';
 }
 
-// ---------- Puntuación ----------
+// ---------- Scoring ----------
 const VIS = { open: 0.8, hood: 0.35, zip: 0.35, crew: 0.15, mock: 0 };
 function score(o, ctx, why) {
   const base = BY[o.base], layer = o.layer ? BY[o.layer] : null, outer = o.outer ? BY[o.outer] : null;
   const bottom = BY[o.bottom], shoes = BY[o.shoes];
   let vb = layer ? VIS[layer.lt] : 1;
-  if (layer && base.cat === 'Camisa' && (layer.lt === 'crew' || layer.lt === 'zip')) vb = 0.4; // cuello de camisa debajo
+  if (layer && base.cat === 'Shirt' && (layer.lt === 'crew' || layer.lt === 'zip')) vb = 0.4; // shirt collar peeking out
   const vl = layer ? (outer ? 0.8 : 1) : 0;
   const parts = [[base, vb], [bottom, 1], [shoes, 0.6]];
   if (layer) parts.push([layer, vl]);
   if (outer) parts.push([outer, 1]);
-  if (ctx.mode === 'tec') parts.push([BY.m1, 0.3]);
+  if (ctx.mode === 'school') parts.push([BY.m1, 0.3]);
   let s = 0;
-  // Armonía de color
+  // Color harmony
   let hs = 0, hw = 0, best = null;
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
     const [a, wa] = parts[i], [b, wb] = parts[j], w = wa * wb;
     if (!w) continue;
     const c = comp(a, b); hs += c * w; hw += w;
-    if (a.r[0] !== 'tec' && b.r[0] !== 'tec' && w >= 0.3 && (!best || c * w > best.v)) best = { v: c * w, a, b, c };
+    if (a.r[0] !== 'school' && b.r[0] !== 'school' && w >= 0.3 && (!best || c * w > best.v)) best = { v: c * w, a, b, c };
   }
   s += hw ? (hs / hw) * 3 : 0;
-  if (why && best && best.c >= 1.4) why.push(`${cap(cname(best.a))} con ${cname(best.b)}: ${best.c >= 1.8 ? 'combinación clásica' : 'combinan bien'}`);
-  // Un solo color de acento
+  if (why && best && best.c >= 1.4) why.push(`${cap(cname(best.a))} with ${cname(best.b)}: ${best.c >= 1.8 ? 'a classic pairing' : 'they work well together'}`);
+  // Only one accent color
   const acc = new Set(parts.filter(([x, w]) => w >= 0.3 && ACCENT.has(x.fam)).map(([x]) => x.fam));
   if (acc.size > 1) s -= 2.5;
-  // Un solo estampado de cuadros
+  // Only one plaid
   const plaid = parts.filter(([x, w]) => w >= 0.5 && x.pat === 'plaid').length;
   if (plaid > 1) s -= 4;
   if (plaid && parts.some(([x, w]) => w >= 0.5 && x.pat === 'graphic')) s -= 1;
-  if (why && plaid === 1) { const pl = parts.find(([x]) => x.pat === 'plaid')[0]; const echo = parts.find(([x, w]) => x !== pl && w >= 0.5 && pl.pal.includes(x.fam) && x.r[0] !== 'shoes'); if (echo) why.push(`El ${COLOR[echo[0].fam]} de ${lower(echo[0].n)} repite un color del cuadro`); }
-  // Demasiado verde
+  if (why && plaid === 1) { const pl = parts.find(([x]) => x.pat === 'plaid')[0]; const echo = parts.find(([x, w]) => x !== pl && w >= 0.5 && pl.pal.includes(x.fam) && x.r[0] !== 'shoes'); if (echo) why.push(`The ${COLOR[echo[0].fam]} of the ${lower(echo[0].n)} echoes a color in the plaid`); }
+  // Too much green
   let g = parts.reduce((t, [x, w]) => t + (GREENS[x.fam] ? Math.min(1, w + 0.2) : 0), 0);
   if (g > 2.6) s -= 1.5 * (g - 2.6);
-  // Contraste arriba / abajo
+  // Top vs bottom contrast
   const torso = parts.filter(([x]) => x === base || x === layer || x === outer);
   const tw = torso.reduce((t, [, w]) => t + w, 0) || 1;
   const tL = torso.reduce((t, [x, w]) => t + x.L * w, 0) / tw;
   const dL = Math.abs(tL - bottom.L);
-  if (dL < 12) s -= 1.2; else if (dL > 28) { s += 0.6; if (why) why.push(tL > bottom.L ? 'Arriba claro, abajo oscuro: buen contraste' : 'Arriba oscuro, abajo claro: buen contraste'); }
-  // Prenda clara ajustada sola (te marca el abdomen)
+  if (dL < 12) s -= 1.2; else if (dL > 28) { s += 0.6; if (why) why.push(tL > bottom.L ? 'Light on top, dark below: good contrast' : 'Dark on top, light below: good contrast'); }
+  // A light, fitted tee worn alone shows the stomach
   if (base.light && !layer && base.id !== 'c6') s -= 0.6;
-  // Formalidad
-  const fw = parts.filter(([x]) => x.r[0] !== 'tec');
+  // Formality
+  const fw = parts.filter(([x]) => x.r[0] !== 'school');
   const F = fw.reduce((t, [x, w]) => t + x.f * (w || 0.2), 0) / fw.reduce((t, [, w]) => t + (w || 0.2), 0);
-  const target = MODES[ctx.mode].f + (ctx.mejor ? 0.7 : 0);
+  const target = MODES[ctx.mode].f + (ctx.dressUp ? 0.7 : 0);
   s -= 1.3 * Math.max(0, Math.abs(F - target) - 0.4);
   if (shoes.id === 'z3' && [base, layer, outer].some(x => x && x.f >= 4)) s -= 1.2;
   if (shoes.id === 'z2' && (bottom.fam === 'denimD' || bottom.fam === 'denimL' || bottom.fam === 'ecru')) { s += 0.2; }
-  if (shoes.id === 'z2' && why && F >= 2.6) why.push('Botas y cinturón café de piel: el cuero hace juego');
+  if (shoes.id === 'z2' && why && F >= 2.6) why.push('Brown leather boots and belt: the leather matches');
   if (shoes.id === 'z1' && ACCENT.has(base.fam) && vb > 0.5 && (base.fam === 'red' || base.fam === 'brick')) s -= 1;
-  // Clima
+  // Weather
   const W = (layer ? layer.w : 0) + (outer ? outer.w : 0) + (base.w || 0) * 0.5;
-  const cl = CLIMA[ctx.clima], wx = ctx.wx;
+  const cl = WEATHER[ctx.weather], wx = ctx.wx;
   const lo = cl.lo - (wx && wx.swing ? 0.8 : 0);
   if (W < lo) s -= 1.5 * (lo - W); if (W > cl.hi) s -= 1.5 * (W - cl.hi);
   if (wx && wx.swing && (layer || outer)) {
-    // En la tarde te quitas las capas: la base sola también tiene que verse bien
+    // Layers come off in the afternoon, so the base has to look good on its own
     const alone = (comp(base, bottom) + comp(base, shoes) * 0.5) / 1.5;
     const dA = Math.abs(base.L - bottom.L);
     s += 1.2 * alone + (dA < 12 ? -0.8 : 0) - (base.light ? 0.4 : 0);
-    if (outer && ['j1', 'j3', 'j4'].includes(outer.id) && wx.peak >= 25) s -= 1.2; // cargar un puffer todo el día
+    if (outer && ['j1', 'j3', 'j4'].includes(outer.id) && wx.peak >= 25) s -= 1.2; // carrying a puffer all day
     if (layer && layer.lt === 'hood' && wx.peak >= 27) s -= 0.5;
     if ((layer && (layer.lt === 'open' || layer.lt === 'zip')) || (outer && outer.w <= 1.2)) s += 0.4;
-    if (why && alone >= 1.2) why.push(`Empieza a ${wx.cold}° y sube a ${wx.peak}°: te quitas la capa y la base sola también combina`);
+    if (why && alone >= 1.2) why.push(`Starts at ${wx.cold}° and climbs to ${wx.peak}°: take the layer off and the base still works on its own`);
   }
   if (wx && (wx.wet || wx.puddles)) {
-    // Lluvia hoy o charcos de ayer: los tenis blancos y el pantalón claro se manchan
+    // Rain today or puddles from yesterday: white sneakers and light pants get dirty
     if (shoes.id === 'z3') s -= 0.9;
     if (bottom.fam === 'ecru' || bottom.fam === 'denimL') s -= 0.4;
-    if (shoes.id === 'z2') { s += 0.4; if (why) why.push(wx.wet ? `${wx.rain}% de probabilidad de lluvia hoy: botas mejor que tenis blancos` : `Llovió ayer (${wx.prevMm} mm): habrá charcos, botas mejor que tenis blancos`); }
+    if (shoes.id === 'z2') { s += 0.4; if (why) why.push(wx.wet ? `${wx.rain}% chance of rain today: boots instead of white sneakers` : `It rained yesterday (${wx.prevMm} mm): expect puddles, boots instead of white sneakers`); }
     if (wx.wet && outer && (outer.id === 'l2' || outer.id === 'j4')) s += 0.3;
   }
-  // Gustos y talla
-  for (const [x, w] of parts) { if (x.r[0] === 'tec') continue; const k = Math.max(w, 0.3); s += ((x.like - 8.5) * 0.3 + (x.fit - 8.5) * 0.35) * k; if (x.rare) s -= 0.8; }
+  // Taste and fit
+  for (const [x, w] of parts) { if (x.r[0] === 'school') continue; const k = Math.max(w, 0.3); s += ((x.like - 8.5) * 0.3 + (x.fit - 8.5) * 0.35) * k; if (x.rare) s -= 0.8; }
   if (bottom.hem) s -= 0.2;
-  // Rotación: premia lo que llevas días sin usar
+  // Rotation: reward what hasn't been worn in a while
   for (const [x, k] of [[base, 0.05], [layer, 0.05], [outer, 0.02], [bottom, 0.04], [shoes, 0.045]]) {
     if (!x) continue; const last = st(ctx, x.id).last;
     const d = last ? Math.max(0, diffDays(ctx.date, last)) : 21;
@@ -269,23 +269,23 @@ function score(o, ctx, why) {
   if (layer && y1.some(e => e.o.layer === o.layer)) s -= 0.8;
   if (y1.some(e => e.o.shoes === o.shoes)) s -= 0.6;
   if (y2.some(e => e.o.shoes === o.shoes)) s -= 0.25;
-  // Pantalón cerca de lavado
+  // Pants close to their wash
   const bs = st(ctx, bottom.id);
   if ((bs.wears || 0) >= thOf(bottom, ctx) + (bs.snooze || 0)) s -= 1.5;
-  // Prendas bonitas cuando quieres verte mejor
-  const sp = [base, layer, outer].filter(x => x && x.tier === 'bonito');
-  if (ctx.mejor && sp.length) { s += 2.5 + 0.8 * (sp.length - 1); if (why) why.push(`Hoy toca verse mejor: ${lower(sp[0].n)}`); }
-  // Aprende de tus favoritos
+  // Nicer pieces when you want to dress up
+  const sp = [base, layer, outer].filter(x => x && x.tier === 'nice');
+  if (ctx.dressUp && sp.length) { s += 2.5 + 0.8 * (sp.length - 1); if (why) why.push(`Dressing up today: ${lower(sp[0].n)}`); }
+  // Learn from favorites
   const fav = ctx.favPairs || {};
   const ids = [o.base, o.layer, o.outer, o.bottom, o.shoes].filter(Boolean);
   let fb = 0;
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) fb += fav[key(ids[i], ids[j])] ? 0.7 : 0;
   fb = Math.min(fb, 2.1); s += fb;
-  if (why && fb >= 1.4) why.push('Se parece a combinaciones que marcaste como favoritas');
-  if (why && W >= cl.lo && W <= cl.hi && (layer || outer)) why.push(`Capas pensadas para clima ${cl.n.toLowerCase()}`);
+  if (why && fb >= 1.4) why.push('Similar to outfits you marked as favorites');
+  if (why && W >= cl.lo && W <= cl.hi && (layer || outer)) why.push(`Layers sized for ${cl.n.toLowerCase()} weather`);
   return s;
 }
-const cname = x => x.pat === 'plaid' ? 'cuadros ' + x.pal.slice(0, 2).map(p => COLOR[p]).join(' y ') : COLOR[x.fam];
+const cname = x => x.pat === 'plaid' ? x.pal.slice(0, 2).map(p => COLOR[p]).join(' and ') + ' plaid' : COLOR[x.fam];
 const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const lower = s => s[0].toLowerCase() + s.slice(1);
@@ -297,13 +297,13 @@ function favPairs(log) {
   return m;
 }
 
-// Candidatos por espacio (slot)
+// Candidates for each slot
 function cands(slot, ctx) {
   const pin = ctx.pins && ctx.pins[slot];
   if (pin !== undefined) return pin === null ? [null] : (blocked(pin, ctx) ? [] : [pin]);
   let list = ITEMS.filter(x => x.r.includes(slot) && !blocked(x.id, ctx) && !soft(x.id, slot, ctx)).map(x => x.id);
   if (ctx.mode === 'vanttec' && slot === 'base') list = list.filter(id => BY[id].tier === 'vanttec');
-  if (ctx.mode === 'tactico' && slot === 'bottom') list = list.filter(id => id === 'p5');
+  if (ctx.mode === 'tactical' && slot === 'bottom') list = list.filter(id => id === 'p5');
   if (slot === 'layer' || slot === 'outer') list.push(null);
   return list;
 }
@@ -312,8 +312,8 @@ function layerOk(b, l) {
   if (!l) return true;
   if (b === l) return false;
   const B = BY[b], L = BY[l];
-  if (B.tier === 'vanttec' || B.id === 'c1' || B.id === 'c6') return false; // se ven solas, solo chamarra encima
-  if (B.cat === 'Camisa') return L.lt === 'crew' || L.lt === 'zip';
+  if (B.tier === 'vanttec' || B.id === 'c1' || B.id === 'c6') return false; // meant to be seen; only a jacket on top
+  if (B.cat === 'Shirt') return L.lt === 'crew' || L.lt === 'zip';
   return true;
 }
 
@@ -323,15 +323,14 @@ function generate(ctx) {
   for (let k = 1; k <= 7; k++) for (const e of worn(ctx.log, addDays(ctx.date, -k))) recent.add(sigOf(e.o));
   const rej = new Set(ctx.rej || []);
   const C = { base: cands('base', ctx), layer: cands('layer', ctx), outer: cands('outer', ctx), bottom: cands('bottom', ctx), shoes: cands('shoes', ctx) };
-  const cl = CLIMA[ctx.clima];
   const out = [], bestBy = { base: {}, layer: {}, outer: {}, bottom: {}, shoes: {} };
   for (const b of C.base) for (const l of C.layer) {
     if (!layerOk(b, l)) continue;
-    if (ctx.clima === 'calor' && l && !(ctx.pins && ctx.pins.layer)) continue;
-    if ((ctx.clima === 'fresco' || ctx.clima === 'frio') && !l && !(ctx.pins && 'layer' in ctx.pins) && BY[b].tier !== 'vanttec' && BY[b].id !== 'c1' && BY[b].id !== 'c6') continue;
+    if (ctx.weather === 'hot' && l && !(ctx.pins && ctx.pins.layer)) continue;
+    if ((ctx.weather === 'cool' || ctx.weather === 'cold') && !l && !(ctx.pins && 'layer' in ctx.pins) && BY[b].tier !== 'vanttec' && BY[b].id !== 'c1' && BY[b].id !== 'c6') continue;
     for (const ou of C.outer) {
-      if (ctx.clima === 'calor' && ou && !(ctx.pins && ctx.pins.outer)) continue;
-      if (ctx.clima === 'frio' && !ou && !(ctx.pins && 'outer' in ctx.pins)) continue;
+      if (ctx.weather === 'hot' && ou && !(ctx.pins && ctx.pins.outer)) continue;
+      if (ctx.weather === 'cold' && !ou && !(ctx.pins && 'outer' in ctx.pins)) continue;
       if (ou && l && BY[l].lt === 'open' && BY[ou].pat === 'plaid') continue;
       for (const bo of C.bottom) for (const sh of C.shoes) {
         const o = { base: b, layer: l, outer: ou, bottom: bo, shoes: sh };
@@ -347,7 +346,7 @@ function generate(ctx) {
   return { list: out, bestBy, cands: C };
 }
 
-// Elige con algo de azar entre los mejores (estable con la misma semilla)
+// Picks among the best with a little randomness (stable for the same seed)
 function rng(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function pick(list, seed) {
   if (!list.length) return null;
@@ -358,7 +357,7 @@ function pick(list, seed) {
   return top[0];
 }
 
-// Calcetines, bufanda y accesorios
+// Socks, scarf and accessories
 function finish(o, ctx) {
   const bottom = BY[o.bottom], shoes = BY[o.shoes];
   const free = id => !blocked(id, ctx);
@@ -372,47 +371,47 @@ function finish(o, ctx) {
   const F = core.reduce((t, x) => t + x.f, 0) / core.length;
   const since = id => { const l = st(ctx, id).last; return l ? diffDays(ctx.date, l) : 99; };
   let why = '';
-  if (ctx.calc === true) why = best ? 'elegiste combinarlas' : '';
-  else if (ctx.calc !== false && best) {
-    if (ctx.mode === 'cita' || ctx.mode === 'evento') why = `es ${ctx.mode === 'cita' ? 'cita' : 'evento'}, vale la pena el detalle`;
-    else if (ctx.mejor) why = 'hoy te quieres ver mejor y completan el outfit';
-    else if (ctx.mode === 'salida' && F >= 2.6 && best[1] >= 2) why = 'salida con outfit arreglado y combinan perfecto';
-    else if (ctx.mode !== 'tec' && best[1] >= 2 && since(best[0]) >= 14) why = since(best[0]) === 99 ? 'combinan perfecto con este pantalón y aún no las estrenas' : 'combinan perfecto y llevas dos semanas sin usarlas';
+  if (ctx.sockPref === true) why = best ? 'you chose to match them' : '';
+  else if (ctx.sockPref !== false && best) {
+    if (ctx.mode === 'date' || ctx.mode === 'event') why = `it’s ${ctx.mode === 'date' ? 'a date' : 'an event'}, the detail is worth it`;
+    else if (ctx.dressUp) why = 'you’re dressing up and they finish the look';
+    else if (ctx.mode === 'hangout' && F >= 2.6 && best[1] >= 2) why = 'a sharp hangout outfit and they match perfectly';
+    else if (ctx.mode !== 'school' && best[1] >= 2 && since(best[0]) >= 14) why = since(best[0]) === 99 ? 'they match these pants perfectly and you haven’t worn them yet' : 'they match perfectly and it’s been two weeks';
   }
-  if (why && best) { socks = best[0]; sockWhy = `${socks === 'x1' ? 'Calcetas café' : 'Calcetas crema'}: ${why}`; }
-  else if (ctx.calc === true) sockWhy = free('x1') || free('x2') ? 'Hoy las calcetas especiales no combinan con este pantalón' : 'Tus calcetas especiales están en el cesto';
-  // Bufanda
+  if (why && best) { socks = best[0]; sockWhy = `${socks === 'x1' ? 'Brown socks' : 'Cream socks'}: ${why}`; }
+  else if (ctx.sockPref === true) sockWhy = free('x1') || free('x2') ? 'The special socks don’t match these pants today' : 'Your special socks are in the laundry';
+  // Scarf
   let scarf = null, scarfWhy = '';
-  if ((ctx.clima === 'frio' || (ctx.clima === 'fresco' && o.outer)) && free('f1')) {
+  if ((ctx.weather === 'cold' || (ctx.weather === 'cool' && o.outer)) && free('f1')) {
     const f = BY.f1, near = [o.outer, o.layer].filter(Boolean).map(id => BY[id]);
     const c = near.length ? near.reduce((t, x) => t + comp(f, x), 0) / near.length : 0.5;
     const greens = [o.base, o.layer, o.outer, o.shoes].filter(id => id && GREENS[BY[id].fam]).length;
     const red = [o.base, o.layer, o.outer].some(id => id && (BY[id].fam === 'red' || BY[id].fam === 'brick'));
-    if (red) scarfWhy = 'Sin bufanda: verde y rojo juntos se ven navideños';
-    else if (greens >= 2) scarfWhy = 'Sin bufanda: ya llevas suficiente verde';
-    else if (c >= 0.7) { scarf = 'f1'; scarfWhy = `Bufanda: el verde olivo va con ${COLOR[near[0] ? near[0].fam : bottom.fam]}`; }
-    else scarfWhy = 'Sin bufanda: no luce con estos colores';
-  } else if (ctx.clima === 'frio' || ctx.clima === 'fresco') scarfWhy = blocked('f1', ctx) ? 'Bufanda no disponible' : 'Sin bufanda: no hace tanto frío';
+    if (red) scarfWhy = 'No scarf: green and red together look like Christmas';
+    else if (greens >= 2) scarfWhy = 'No scarf: you already have enough green';
+    else if (c >= 0.7) { scarf = 'f1'; scarfWhy = `Scarf: olive goes with ${COLOR[near[0] ? near[0].fam : bottom.fam]}`; }
+    else scarfWhy = 'No scarf: it doesn’t suit these colors';
+  } else if (ctx.weather === 'cold' || ctx.weather === 'cool') scarfWhy = blocked('f1', ctx) ? 'Scarf unavailable' : 'No scarf: it’s not cold enough';
   return Object.assign({}, o, { socks, scarf, sockWhy, scarfWhy });
 }
 
-// Resumen del clima de 6 am a 10 pm (sensación térmica)
+// Weather summary from 6 am to 10 pm (feels-like temperature)
 function wxSummary(hrs, prevMm = 0) {
   const r = (a, f) => Math.round(f(...a));
   const morning = r(hrs.filter(x => x.h <= 9).map(x => x.a), Math.min);
   const peak = r(hrs.filter(x => x.h >= 12 && x.h <= 17).map(x => x.a), Math.max);
   const night = r(hrs.filter(x => x.h >= 19).map(x => x.a), Math.min);
   const cold = Math.min(morning, night), rain = Math.max(...hrs.map(x => x.p || 0));
-  let clima = cold < 12 ? 'frio' : cold < 18 ? 'fresco' : cold < 24 ? 'templado' : 'calor';
-  if (peak >= 29 && cold >= 19) clima = 'calor';
+  let weather = cold < 12 ? 'cold' : cold < 18 ? 'cool' : cold < 24 ? 'mild' : 'hot';
+  if (peak >= 29 && cold >= 19) weather = 'hot';
   const todayMm = Math.round(hrs.reduce((t, x) => t + (x.r || 0), 0) * 10) / 10;
   prevMm = Math.round(prevMm * 10) / 10;
-  // wet: lloverá hoy · puddles: llovió ayer o en la madrugada, habrá charcos
-  return { hrs, morning, peak, night, cold, rain, todayMm, prevMm, clima, swing: peak - cold >= 8 && peak >= 23, wet: rain >= 50 || todayMm >= 1, puddles: prevMm >= 2 };
+  // wet: rain expected today · puddles: it rained yesterday or overnight
+  return { hrs, morning, peak, night, cold, rain, todayMm, prevMm, weather, swing: peak - cold >= 8 && peak >= 23, wet: rain >= 50 || todayMm >= 1, puddles: prevMm >= 2 };
 }
 
 function explain(o, ctx) { const why = []; score(o, ctx, why); return [...new Set(why)].slice(0, 4); }
 
-const api = { wxSummary, ITEMS, BY, GROUPS, COLOR, MODES, CLIMA, ymd, parse, addDays, diffDays, blocked, soft, generate, pick, finish, explain, sigOf, thOf, comp, favPairs, layerOk };
+const api = { wxSummary, ITEMS, BY, GROUPS, COLOR, MODES, WEATHER, ymd, parse, addDays, diffDays, blocked, soft, generate, pick, finish, explain, sigOf, thOf, comp, favPairs, layerOk };
 if (typeof module !== 'undefined') module.exports = api; else root.Closet = api;
 })(this);

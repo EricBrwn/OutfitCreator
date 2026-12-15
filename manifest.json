@@ -1,13 +1,13 @@
 {
- "name": "Outfit del día",
- "short_name": "Outfit",
- "description": "Tu outfit de cada día con tu propia ropa",
+ "name": "OutfitCreator",
+ "short_name": "OutfitCreator",
+ "description": "Your daily outfit, built from your own clothes",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "background_color": "#2a1f18",
  "theme_color": "#2a1f18",
- "lang": "es-MX",
+ "lang": "en",
  "icons": [
   {
    "src": "icon-192.png",
