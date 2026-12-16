@@ -13,6 +13,7 @@ Builds your daily outfit from your own clothes, based on the real weather, what'
 ![Offline](https://img.shields.io/badge/works-offline-4f5e33)
 ![Weather](https://img.shields.io/badge/weather-Open--Meteo-4f5e33)
 ![No backend](https://img.shields.io/badge/backend-none-2a1f18)
+![Languages](https://img.shields.io/badge/languages-EN_·_ES_·_FR_·_DE-ff5a1f)
 
 <img src="docs/today.jpg" width="260" alt="Today's outfit screen with the day's weather">&nbsp;&nbsp;&nbsp;<img src="docs/closet.jpg" width="260" alt="Closet screen with every piece">
 
@@ -34,7 +35,8 @@ Not feeling it? Tap **Shuffle**. Want a specific piece? Tap **Swap** and the app
 |---|---|
 | 🌡️ **Weather** | Uses the hourly feels-like temperature. If the morning is cold and the afternoon is hot, it picks layers you can take off, with a tee that looks good on its own. |
 | 🌧️ **Rain and puddles** | If it's raining today, **or it rained yesterday and there are puddles**, it avoids the white sneakers and light pants and prefers the boots. |
-| 🧺 **Laundry** | Tees and shirts: one wear, then into the laundry. Pants, hoodies and sweaters count their wears and tell you when they're due for a wash. |
+| 🧺 **Laundry** | Tees and shirts: one wear, then into the laundry. Pants, hoodies and sweaters count their wears and tell you when they're due for a wash. Own several identical pieces? They go to the basket one by one. |
+| 🧥 **Thermal base layer** | It can't come off during the day, so it only shows up when the whole day stays cold, or as a layered look (long sleeves under a short-sleeve tee) on a day that stays cool. |
 | 🔁 **Rotation** | Never the same pants two days in a row. An exact combination doesn't repeat within 7 days. |
 | 🎨 **Color** | One bold color, at most one plaid, and contrast between top and bottom. |
 | ✨ **Dress up** | The nicest pieces only come out when you ask for them, or on dates and events, so they stay special. |
@@ -42,6 +44,7 @@ Not feeling it? Tap **Shuffle**. Want a specific piece? Tap **Swap** and the app
 | 🎒 **Tec days** | Accounts for your backpack and bottle; the scarf only shows up when it's cold and it matches. |
 | ❤️ **Favorites** | Outfits you mark "Loved it" come back more often. |
 | 📸 **Your closet, editable** | Add, edit or remove pieces from the app with a photo from your phone. |
+| 🌍 **4 languages** | English, Spanish, French and German, switchable anytime from the top of the screen. Great for practicing vocabulary. |
 
 <details>
 <summary><b>How does it decide?</b></summary>
@@ -64,6 +67,19 @@ The engine checks tens of thousands of combinations in under half a second. The 
 </details>
 
 ---
+
+## 🤝 Share it with anyone
+
+Anyone can open the link and use it right away with **their own clothes**:
+
+1. The first time, a welcome screen asks for their language and how to start:
+   - **Start my own closet:** an empty closet they fill from the Add tab with photos from their phone.
+   - **Try the example closet:** explore the app with a ready-made closet of 69 pieces.
+2. Everything they add stays on their device (or their own Gist), never in this repo. Their data and yours never mix.
+
+The app only needs a tee or shirt, pants and shoes to start building outfits. Plans that need special pieces (VantTec, Tactical) only show up when the closet has pieces marked for them.
+
+The example closet can be hidden or shown anytime in **Rules → Your closet**.
 
 ## 📱 Install on your phone
 
@@ -121,12 +137,19 @@ After changing code, bump `VERSION` in `sw.js` so phones download the update.
 
 </details>
 
+## 🌍 Languages
+
+Tap the language button at the top right (**EN · ES · FR · DE**). Everything switches at once: buttons, outfit explanations, colors, categories and the names of the example pieces. Names you type yourself stay as you wrote them.
+
+All texts live in `i18n.js`: each English sentence with its Spanish, French and German version. To add a language, add one more column to every line and register it in `LANGS` in `app.js`.
+
 ## 🗂️ Structure
 
 ```
 ├── index.html      UI and styles
 ├── engine.js       Engine: wardrobe, rules, color and weather (no DOM, testable with Node)
-├── app.js          State, laundry, history, weather, sync and the clothes editor
+├── app.js          State, laundry, history, weather, sync, welcome screen and the clothes editor
+├── i18n.js         Translations (Spanish, French, German)
 ├── sw.js           Service worker: offline mode
 ├── manifest.json   Name, icon and colors of the installed app
 ├── i/              One photo per piece

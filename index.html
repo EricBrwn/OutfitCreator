@@ -54,18 +54,19 @@ nav .sync{margin-left:auto;align-self:center;font-size:13px;color:var(--mute);fl
 <header>
   <div class="wrap">
     <div class="top">
+      <select id="lang" class="langsel" aria-label="Language" data-ta="Language"><option value="en">EN</option><option value="es">ES</option><option value="fr">FR</option><option value="de">DE</option></select>
       <div><h1 id="ttl">Today’s outfit</h1><div class="date" id="dateline"></div></div>
-      <div class="row" role="group" aria-label="Day"><button id="dToday" aria-pressed="true">Today</button><button id="dTomorrow" aria-pressed="false">Tomorrow</button></div>
+      <div class="row" role="group" data-ta="Day"><button id="dToday" aria-pressed="true" data-t="Today">Today</button><button id="dTomorrow" aria-pressed="false" data-t="Tomorrow">Tomorrow</button></div>
     </div>
     <div class="ctl">
-      <span>Plan</span><div class="row" id="modes" role="group" aria-label="Plan for the day"></div>
-      <span>Weather</span><div class="row" id="weathers" role="group" aria-label="Weather"></div>
-      <span>Extra</span><div class="row tog"><button id="tDress" aria-pressed="false">Dress up</button></div>
+      <span data-t="Plan">Plan</span><div class="row" id="modes" role="group" data-ta="Plan for the day"></div>
+      <span data-t="Weather">Weather</span><div class="row" id="weathers" role="group" data-ta="Weather"></div>
+      <span data-t="Extra">Extra</span><div class="row tog"><button id="tDress" aria-pressed="false" data-t="Dress up">Dress up</button></div>
     </div>
   </div>
 </header>
 <nav><div class="wrap">
-  <a href="#today" data-v="today">Outfit</a><a href="#closet" data-v="closet">Closet</a><a href="#add" data-v="add">Add</a><a href="#laundry" data-v="laundry">Laundry</a><a href="#history" data-v="history">History</a><a href="#rules" data-v="rules">Rules</a>
+  <a href="#today" data-v="today" data-t="Outfit">Outfit</a><a href="#closet" data-v="closet" data-t="Closet">Closet</a><a href="#add" data-v="add" data-t="Add">Add</a><a href="#laundry" data-v="laundry" data-t="Laundry">Laundry</a><a href="#history" data-v="history" data-t="History">History</a><a href="#rules" data-v="rules" data-t="Rules">Rules</a>
   <span class="sync" id="sync">Loading…</span>
 </div></nav>
 
@@ -111,6 +112,19 @@ main{padding-block:22px 80px}
 @media(max-width:620px){.wxc{grid-template-columns:1fr}.wxl{grid-column:1}}
 .wxn{margin:0 0 14px}
 </style>
+<style>
+#welcome{max-width:720px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) max(16px,4vw) 48px;display:grid;gap:18px}
+#welcome h2{font-size:clamp(34px,6vw,48px);margin-top:12px}
+#welcome p{margin:0}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.choice{display:grid;gap:6px;text-align:left;border-radius:18px;padding:18px;min-height:120px;align-content:start;font-weight:400}
+.choice b{font-family:"Familjen Grotesk",sans-serif;font-size:22px}
+.choice:first-child{background:var(--acc);border-color:var(--acc);color:#fff}
+header .top{position:relative;padding-right:76px}
+.langsel{position:absolute;top:0;right:0;min-height:40px;border:1px solid #5a4a3e;border-radius:999px;background:transparent;color:var(--hd);padding:0 10px;font:inherit;font-size:15px}
+.langsel option{color:#1e1712}
+</style>
+<section id="welcome" hidden></section>
 <main class="wrap">
 <section id="v-today">
   <div id="wx"></div>
@@ -149,10 +163,10 @@ h2{font-size:clamp(26px,3.5vw,34px);margin-bottom:6px}
 .stats div span{display:block;color:var(--mute);font-size:14px}
 </style>
 <section id="v-closet" hidden>
-  <div class="row" style="justify-content:space-between"><h2>Your going-out closet</h2><button class="pri" id="addNew">Add a piece</button></div>
+  <div class="row" style="justify-content:space-between"><h2 data-t="Your closet">Your closet</h2><button class="pri" id="addNew" data-t="Add a piece">Add a piece</button></div>
   <p class="muted" id="closetSub"></p>
   <div class="filt" id="filt"></div>
-  <input class="search" id="q" type="search" placeholder="Search by piece or color" aria-label="Search pieces">
+  <input class="search" id="q" type="search" placeholder="Search by piece or color" data-tp="Search by piece or color" data-ta="Search pieces">
   <div class="grid" id="grid"></div>
 </section>
 
@@ -181,11 +195,11 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
 <section id="v-add" hidden><div id="addForm"></div></section>
 
 <section id="v-laundry" hidden>
-  <h2>Laundry</h2>
+  <h2 data-t="Laundry">Laundry</h2>
   <div class="stats" id="laundryStats"></div>
-  <div class="row"><button class="pri" id="washAll">Laundry’s done</button><button id="washSel" disabled>Wash selected</button></div>
-  <div class="sec"><h3>In the basket</h3><div class="list" id="basket"></div></div>
-  <div class="sec"><h3>Getting worn</h3><p class="muted">Pieces you can wear more than once. The bar fills with each wear; when it’s full, the app lets you know.</p><div class="list" id="filling"></div></div>
+  <div class="row"><button class="pri" id="washAll" data-t="Laundry’s done">Laundry’s done</button><button id="washSel" disabled data-t="Wash selected">Wash selected</button></div>
+  <div class="sec"><h3 data-t="In the basket">In the basket</h3><div class="list" id="basket"></div></div>
+  <div class="sec"><h3 data-t="Getting worn">Getting worn</h3><p class="muted" data-t="Pieces you can wear more than once. The bar fills with each wear; when it’s full, the app lets you know.">Pieces you can wear more than once. The bar fills with each wear; when it’s full, the app lets you know.</p><div class="list" id="filling"></div></div>
 </section>
 
 <style>
@@ -202,8 +216,8 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
 .bars .b i{display:block;height:10px;border-radius:5px;background:var(--olive)}
 </style>
 <section id="v-history" hidden>
-  <h2>Outfit history</h2>
-  <p class="muted">Tap "Loved it" on outfits you liked more than usual: the app repeats those combinations more often.</p>
+  <h2 data-t="Outfit history">Outfit history</h2>
+  <p class="muted" data-t="Tap &quot;Loved it&quot; on outfits you liked more than usual: the app repeats those combinations more often.">Tap "Loved it" on outfits you liked more than usual: the app repeats those combinations more often.</p>
   <div class="list" id="hist"></div>
   <div class="sec" id="usage"></div>
 </section>
@@ -216,33 +230,35 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
 .rules{display:grid;gap:10px;padding-left:20px}
 </style>
 <section id="v-rules" hidden>
-  <h2>How the app decides</h2>
+  <h2 data-t="How the app decides">How the app decides</h2>
   <ol class="rules">
-    <li>Tees, shirts and polos: one day, then into the laundry. Brown and cream socks: same, once per wash.</li>
-    <li>Pants, hoodies and sweaters count their wears and warn you when they reach the limits below. You can say "2 more wears".</li>
-    <li>Never the same pants two days in a row.</li>
-    <li>An exact combination doesn’t repeat within 7 days: Monday’s outfit can come back next Tuesday at the earliest.</li>
-    <li>The nicer pieces (knit shirt, knit polo, cable-knit sweaters, overcoat) only show up with "Dress up", or on Date and Event plans.</li>
-    <li>Brown and cream socks: the app decides when they’re worth it (dates, events, "Dress up", sharp hangout outfits, or when they match perfectly and you haven’t worn them in a while). You can force them from the socks button.</li>
-    <li>VantTec shirts only on the VantTec plan; cargo pants only in Tactical mode. The FIRST sweater is never suggested: pick it by hand.</li>
-    <li>One bold color per outfit, one plaid at most, and contrast between top and bottom.</li>
-    <li>At the Tec you already carry your backpack and bottle; the scarf only shows up when it’s cold and matches.</li>
-    <li>Clothes: add, edit or remove pieces in the Add tab. Each category fills in the technical details, and the color is read from the photo.</li>
-    <li>Weather: it plans your day from 6 am to 10 pm. If it starts cold and warms up, it picks layers you can take off, with a base that looks good on its own. If it’s raining today or rained yesterday (puddles), it avoids the white sneakers and light pants.</li>
+    <li data-t="Tees, shirts and polos: one day, then into the laundry. Special socks and thermals too. If you own several identical pieces, they go to the basket one by one.">Tees, shirts and polos: one day, then into the laundry. Special socks and thermals too. If you own several identical pieces, they go to the basket one by one.</li>
+    <li data-t="Pants, hoodies and sweaters count their wears and warn you when they reach the limits below. You can say &quot;2 more wears&quot;.">Pants, hoodies and sweaters count their wears and warn you when they reach the limits below. You can say "2 more wears".</li>
+    <li data-t="Never the same pants two days in a row.">Never the same pants two days in a row.</li>
+    <li data-t="An exact combination doesn’t repeat within 7 days: Monday’s outfit can come back next Tuesday at the earliest.">An exact combination doesn’t repeat within 7 days: Monday’s outfit can come back next Tuesday at the earliest.</li>
+    <li data-t="Pieces marked &quot;Only when dressing up&quot; show up only with &quot;Dress up&quot;, or on Date and Event plans.">Pieces marked "Only when dressing up" show up only with "Dress up", or on Date and Event plans.</li>
+    <li data-t="Special socks: the app decides when they’re worth it (dates, events, &quot;Dress up&quot;, sharp hangout outfits, or when they match perfectly and you haven’t worn them in a while). You can force them from the socks button.">Special socks: the app decides when they’re worth it (dates, events, "Dress up", sharp hangout outfits, or when they match perfectly and you haven’t worn them in a while). You can force them from the socks button.</li>
+    <li data-t="Thermal base layers can’t come off during the day, so they only show up when the whole day stays cold, or as a layered look under a short-sleeve tee on a day that stays cool.">Thermal base layers can’t come off during the day, so they only show up when the whole day stays cold, or as a layered look under a short-sleeve tee on a day that stays cool.</li>
+    <li data-t="Pieces marked for VantTec or Tactical only appear on that plan. Pieces marked &quot;Never suggest&quot; are only picked by hand.">Pieces marked for VantTec or Tactical only appear on that plan. Pieces marked "Never suggest" are only picked by hand.</li>
+    <li data-t="One bold color per outfit, one plaid at most, and contrast between top and bottom.">One bold color per outfit, one plaid at most, and contrast between top and bottom.</li>
+    <li data-t="On school days it accounts for your backpack and bottle; the scarf only shows up when it’s cold and matches.">On school days it accounts for your backpack and bottle; the scarf only shows up when it’s cold and matches.</li>
+    <li data-t="Clothes: add, edit or remove pieces in the Add tab. Each category fills in the technical details, and the color is read from the photo.">Clothes: add, edit or remove pieces in the Add tab. Each category fills in the technical details, and the color is read from the photo.</li>
+    <li data-t="Weather: it plans your day from 6 am to 10 pm. If it starts cold and warms up, it picks layers you can take off, with a base that looks good on its own. If it’s raining today or rained yesterday (puddles), it avoids the white sneakers and light pants.">Weather: it plans your day from 6 am to 10 pm. If it starts cold and warms up, it picks layers you can take off, with a base that looks good on its own. If it’s raining today or rained yesterday (puddles), it avoids the white sneakers and light pants.</li>
   </ol>
-  <div class="sec"><h3>Wears before washing</h3><div id="ths"></div></div>
-  <div class="sec"><h3>Location for the weather</h3><p><span id="locName"></span></p><div class="row"><button id="tecLoc">Tec de Monterrey</button><button id="myLoc">Use my location</button></div></div>
-  <div class="sec" id="ghBox"><h3>Sync phone and computer with GitHub</h3>
-    <p class="muted">Paste a GitHub token with Gists permission only. The app saves your data to a private Gist and reads it from any device. The token stays on this device.</p>
+  <div class="sec"><h3 data-t="Wears before washing">Wears before washing</h3><div id="ths"></div></div>
+  <div class="sec"><h3 data-t="Location for the weather">Location for the weather</h3><p><span id="locName"></span></p><div class="row"><button id="tecLoc">Tec de Monterrey</button><button id="myLoc" data-t="Use my location">Use my location</button></div></div>
+  <div class="sec" id="ghBox"><h3 data-t="Sync phone and computer with GitHub">Sync phone and computer with GitHub</h3>
+    <p class="muted" data-t="Paste a GitHub token with Gists permission only. The app saves your data to a private Gist and reads it from any device. The token stays on this device.">Paste a GitHub token with Gists permission only. The app saves your data to a private Gist and reads it from any device. The token stays on this device.</p>
     <p id="ghState"></p>
-    <div class="row"><input class="search" id="ghTok" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="GitHub token" style="margin:0"><button id="ghGo">Connect</button><button id="ghOff">Disconnect</button></div>
+    <div class="row"><input class="search" id="ghTok" type="password" autocomplete="off" placeholder="github_pat_…" data-ta="GitHub token" style="margin:0"><button id="ghGo"data-t="Connect">Connect</button><button id="ghOff"data-t="Disconnect">Disconnect</button></div>
   </div>
-  <div class="sec"><h3>Import a backup</h3><p class="muted">To move your data between versions: tap "Copy backup" in the old one and paste it here.</p>
-    <textarea id="impTxt" aria-label="Backup" rows="3" style="width:100%;font:14px/1.4 monospace;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card);color:var(--ink)"></textarea>
-    <div class="row" style="margin-top:8px"><button id="impGo">Import</button></div></div>
-  <div class="sec"><h3>Data</h3>
+  <div class="sec"><h3 data-t="Import a backup">Import a backup</h3><p class="muted" data-t="To move your data between versions: tap &quot;Copy backup&quot; in the old one and paste it here.">To move your data between versions: tap "Copy backup" in the old one and paste it here.</p>
+    <textarea id="impTxt" data-ta="Backup" rows="3" style="width:100%;font:14px/1.4 monospace;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card);color:var(--ink)"></textarea>
+    <div class="row" style="margin-top:8px"><button id="impGo" data-t="Import">Import</button></div></div>
+  <div class="sec"><h3 data-t="Your closet">Your closet</h3><p id="sampleState"></p><div class="row"><button id="sampleToggle"></button></div></div>
+  <div class="sec"><h3 data-t="Data">Data</h3>
     <p class="muted" id="dataNote"></p>
-    <div class="row"><button id="copyBk">Copy backup</button><button id="reset">Erase everything and start over</button></div>
+    <div class="row"><button id="copyBk" data-t="Copy backup">Copy backup</button><button id="reset">Erase everything and start over</button></div>
   </div>
 </section>
 </main>
@@ -267,9 +283,10 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px)}
 #toast button{background:transparent;color:var(--bg);border-color:var(--mute);min-height:38px}
 </style>
-<div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="hd"><h3 id="shT"></h3><button id="shX" class="ghost">Close</button></div><div id="shB"></div></div></div>
+<div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="hd"><h3 id="shT"></h3><button id="shX" class="ghost" data-t="Close">Close</button></div><div id="shB"></div></div></div>
 <div id="toast" hidden role="status"><span id="toastM"></span><button id="toastB" hidden></button></div>
 
+<script src="i18n.js"></script>
 <script src="engine.js"></script>
 <script src="app.js"></script>
 </body>
