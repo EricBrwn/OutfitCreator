@@ -44,6 +44,9 @@ header button[aria-pressed=true]{background:var(--hd);color:var(--esp);border-co
 .ctl .row{gap:6px}
 .ctl button{min-height:40px;padding:0 14px;font-size:15px}
 .tog button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.hrs{gap:8px;color:#cdbfb1}
+.hsel{min-height:40px;border:1px solid #5a4a3e;border-radius:999px;background:transparent;color:var(--hd);padding:0 12px;font:inherit;font-size:15px}
+.hsel option{color:#1e1712}
 @media(max-width:560px){.ctl{grid-template-columns:1fr}.ctl > span{margin-bottom:-4px}}
 nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;gap:4px;overflow-x:auto}
@@ -60,6 +63,8 @@ nav .sync{margin-left:auto;align-self:center;font-size:13px;color:var(--mute);fl
     </div>
     <div class="ctl">
       <span data-t="Plan">Plan</span><div class="row" id="modes" role="group" data-ta="Plan for the day"></div>
+      <span data-t="Hours">Hours</span><div class="row hrs"><select id="tFrom" class="hsel" data-ta="From"></select><span data-t="to">to</span><select id="tTo" class="hsel" data-ta="To"></select></div>
+      <span data-t="Where">Where</span><div class="row" id="places" role="group" data-ta="Where"></div>
       <span data-t="Weather">Weather</span><div class="row" id="weathers" role="group" data-ta="Weather"></div>
       <span data-t="Extra">Extra</span><div class="row tog"><button id="tDress" aria-pressed="false" data-t="Dress up">Dress up</button></div>
     </div>
@@ -240,10 +245,11 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
     <li data-t="Special socks: the app decides when they’re worth it (dates, events, &quot;Dress up&quot;, sharp hangout outfits, or when they match perfectly and you haven’t worn them in a while). You can force them from the socks button.">Special socks: the app decides when they’re worth it (dates, events, "Dress up", sharp hangout outfits, or when they match perfectly and you haven’t worn them in a while). You can force them from the socks button.</li>
     <li data-t="Thermal base layers can’t come off during the day, so they only show up when the whole day stays cold, or as a layered look under a short-sleeve tee on a day that stays cool.">Thermal base layers can’t come off during the day, so they only show up when the whole day stays cold, or as a layered look under a short-sleeve tee on a day that stays cool.</li>
     <li data-t="Pieces marked for VantTec or Tactical only appear on that plan. Pieces marked &quot;Never suggest&quot; are only picked by hand.">Pieces marked for VantTec or Tactical only appear on that plan. Pieces marked "Never suggest" are only picked by hand.</li>
+    <li data-t="Where you’ll be: Indoors sizes what you keep on for a warm room and adds a jacket for the trip there and back. Both (like campus) picks layers you can take off and put back on. Outdoors counts 2° colder because there’s no break from the cold.">Where you’ll be: Indoors sizes what you keep on for a warm room and adds a jacket for the trip there and back. Both (like campus) picks layers you can take off and put back on. Outdoors counts 2° colder because there’s no break from the cold.</li>
     <li data-t="One bold color per outfit, one plaid at most, and contrast between top and bottom.">One bold color per outfit, one plaid at most, and contrast between top and bottom.</li>
     <li data-t="On school days it accounts for your backpack and bottle; the scarf only shows up when it’s cold and matches.">On school days it accounts for your backpack and bottle; the scarf only shows up when it’s cold and matches.</li>
     <li data-t="Clothes: add, edit or remove pieces in the Add tab. Each category fills in the technical details, and the color is read from the photo.">Clothes: add, edit or remove pieces in the Add tab. Each category fills in the technical details, and the color is read from the photo.</li>
-    <li data-t="Weather: it plans your day from 6 am to 10 pm. If it starts cold and warms up, it picks layers you can take off, with a base that looks good on its own. If it’s raining today or rained yesterday (puddles), it avoids the white sneakers and light pants.">Weather: it plans your day from 6 am to 10 pm. If it starts cold and warms up, it picks layers you can take off, with a base that looks good on its own. If it’s raining today or rained yesterday (puddles), it avoids the white sneakers and light pants.</li>
+    <li data-t="Weather: it only looks at the hours you’ll be out (each plan has its usual hours, and you can change them). If it starts cold and warms up, it picks layers you can take off, with a base that looks good on its own. If it’s raining or rained before you leave (puddles), it avoids the white sneakers and light pants.">Weather: it only looks at the hours you’ll be out (each plan has its usual hours, and you can change them). If it starts cold and warms up, it picks layers you can take off, with a base that looks good on its own. If it’s raining or rained before you leave (puddles), it avoids the white sneakers and light pants.</li>
   </ol>
   <div class="sec"><h3 data-t="Wears before washing">Wears before washing</h3><div id="ths"></div></div>
   <div class="sec"><h3 data-t="Location for the weather">Location for the weather</h3><p><span id="locName"></span></p><div class="row"><button id="tecLoc">Tec de Monterrey</button><button id="myLoc" data-t="Use my location">Use my location</button></div></div>

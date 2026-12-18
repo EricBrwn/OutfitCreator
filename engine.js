@@ -172,6 +172,9 @@ const WEATHER = {
   cold: { n: 'Cold', lo: 3.4, hi: 6 },
 };
 
+// Weather for what you keep on: indoors it's a warm room unless it's hot outside
+const innerWeather = ctx => ctx.place === 'inside' ? (ctx.weather === 'hot' ? 'hot' : 'mild') : ctx.weather;
+
 // ---------- Item state ----------
 const thOf = (it, ctx) => (ctx.th && ctx.th[it.g]) || (GROUPS[it.g] ? GROUPS[it.g].th : 99);
 const st = (ctx, id) => ctx.items[id] || {};
@@ -219,6 +222,7 @@ function soft(id, slot, ctx) {
 // or as a visible layered look (long sleeves under a short-sleeve tee) on a day that stays cool.
 function thermalFor(o, ctx) {
   if (ctx.underPref === false) return null;
+  if (ctx.place === 'inside' && ctx.underPref !== true) return null; // warm indoors and it can't come off
   const list = ITEMS.filter(x => x.r.includes('under') && !blocked(x.id, ctx));
   if (!list.length || !BY[o.base]) return null;
   const base = BY[o.base], layer = o.layer ? BY[o.layer] : null, wx = ctx.wx;
@@ -289,11 +293,19 @@ function score(o, ctx, why) {
   // Weather
   const th = thermalFor(o, ctx);
   if (th && th.visible) s += (comp(BY[th.id], base) - 0.6) * 1.2;
-  const W = (layer ? layer.w : 0) + (outer ? outer.w : 0) + (base.w || 0) * 0.5 + (th ? 1 : 0);
-  const cl = WEATHER[ctx.weather], wx = ctx.wx;
-  const lo = cl.lo - (wx && wx.swing ? 0.8 : 0);
+  const inside = ctx.place === 'inside', wx = ctx.wx;
+  // Indoors: what you keep on inside is sized for a warm room, and the jacket covers the trip there and back
+  const W = (layer ? layer.w : 0) + (inside ? 0 : (outer ? outer.w : 0)) + (base.w || 0) * 0.5 + (th ? 1 : 0);
+  const cl = WEATHER[innerWeather(ctx)];
+  const lo = cl.lo - (wx && wx.swing && !inside ? 0.8 : 0);
   if (W < lo) s -= 1.5 * (lo - W); if (W > cl.hi) s -= 1.5 * (W - cl.hi);
-  if (wx && wx.swing && (layer || outer)) {
+  if (inside && outer) {
+    const ow = outer.w;
+    if (ctx.weather === 'cold' && ow < 2) s -= 1.2 * (2 - ow);
+    if (ctx.weather === 'cool' && ow > 2.5) s -= 0.5;
+    if (why && (ctx.weather === 'cold' || ctx.weather === 'cool')) why.push(T('Indoors most of the time: comfortable inside, and the {0} for the trip there and back', nm(outer)));
+  }
+  if (!inside && wx && wx.swing && (layer || outer)) {
     // Layers come off in the afternoon, so the base has to look good on its own
     const alone = (comp(base, bottom) + comp(base, shoes) * 0.5) / 1.5;
     const dA = Math.abs(base.L - bottom.L);
@@ -337,7 +349,7 @@ function score(o, ctx, why) {
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) fb += fav[key(ids[i], ids[j])] ? 0.7 : 0;
   fb = Math.min(fb, 2.1); s += fb;
   if (why && fb >= 1.4) why.push(T('Similar to outfits you marked as favorites'));
-  if (why && W >= cl.lo && W <= cl.hi && (layer || outer)) why.push(T('Layers sized for today’s weather'));
+  if (why && !inside && W >= cl.lo && W <= cl.hi && (layer || outer)) why.push(T('Layers sized for today’s weather'));
   return s;
 }
 const cname = x => x.pat === 'plaid' ? T('{0} and {1} plaid', cn(x.pal[0]), cn(x.pal[1] || x.pal[0])) : cn(x.fam);
@@ -380,13 +392,16 @@ function generate(ctx) {
   // A closet with no layers or jackets yet still gets outfits
   const needLayer = C.layer.some(Boolean), needOuter = C.outer.some(Boolean);
   const out = [], bestBy = { base: {}, layer: {}, outer: {}, bottom: {}, shoes: {} };
+  const inner = innerWeather(ctx);
+  // Indoors, a cool or cold trip still needs a jacket; outdoors, only a cold day does
+  const jacketNeeded = ctx.place === 'inside' ? (ctx.weather === 'cool' || ctx.weather === 'cold') : ctx.weather === 'cold';
   for (const b of C.base) for (const l of C.layer) {
     if (!layerOk(b, l)) continue;
-    if (ctx.weather === 'hot' && l && !(ctx.pins && ctx.pins.layer)) continue;
-    if (needLayer && (ctx.weather === 'cool' || ctx.weather === 'cold') && !l && !(ctx.pins && 'layer' in ctx.pins) && BY[b].tier !== 'vanttec' && !isSolo(BY[b])) continue;
+    if (inner === 'hot' && l && !(ctx.pins && ctx.pins.layer)) continue;
+    if (needLayer && (inner === 'cool' || inner === 'cold') && !l && !(ctx.pins && 'layer' in ctx.pins) && BY[b].tier !== 'vanttec' && !isSolo(BY[b])) continue;
     for (const ou of C.outer) {
       if (ctx.weather === 'hot' && ou && !(ctx.pins && ctx.pins.outer)) continue;
-      if (needOuter && ctx.weather === 'cold' && !ou && !(ctx.pins && 'outer' in ctx.pins)) continue;
+      if (needOuter && jacketNeeded && !ou && !(ctx.pins && 'outer' in ctx.pins)) continue;
       if (ou && l && BY[l].lt === 'open' && BY[ou].pat === 'plaid') continue;
       for (const bo of C.bottom) for (const sh of C.shoes) {
         const o = { base: b, layer: l, outer: ou, bottom: bo, shoes: sh };
@@ -468,23 +483,26 @@ function finish(o, ctx) {
   return Object.assign({}, o, { under, underWhy, socks, scarf, sockWhy, scarfWhy });
 }
 
-// Weather summary from 6 am to 10 pm (feels-like temperature)
-function wxSummary(hrs, prevMm = 0) {
-  const r = (a, f) => Math.round(f(...a));
-  const morning = r(hrs.filter(x => x.h <= 9).map(x => x.a), Math.min);
-  const peak = r(hrs.filter(x => x.h >= 12 && x.h <= 17).map(x => x.a), Math.max);
-  const night = r(hrs.filter(x => x.h >= 19).map(x => x.a), Math.min);
-  const cold = Math.min(morning, night), rain = Math.max(...hrs.map(x => x.p || 0));
+// Weather summary for the hours you'll be out (feels-like temperature).
+// hrs: [{ h, a, p, r }] for your time window; place 'outside' feels 2° colder because there's no break from it
+function wxSummary(hrs, prevMm = 0, place = 'both') {
+  const shift = place === 'outside' ? -2 : 0;
+  const A = hrs.map(x => x.a + shift), n = A.length, k = Math.max(1, Math.min(3, Math.floor(n / 3)));
+  const r = v => Math.round(v);
+  const morning = r(Math.min(...A.slice(0, k)));             // when you leave
+  const night = r(Math.min(...A.slice(n - k)));              // when you come back
+  const peak = r(Math.max(...A));                            // warmest moment
+  const cold = Math.min(morning, night, r(Math.min(...A))), rain = Math.max(...hrs.map(x => x.p || 0));
   let weather = cold < 12 ? 'cold' : cold < 18 ? 'cool' : cold < 24 ? 'mild' : 'hot';
   if (peak >= 29 && cold >= 19) weather = 'hot';
   const todayMm = Math.round(hrs.reduce((t, x) => t + (x.r || 0), 0) * 10) / 10;
   prevMm = Math.round(prevMm * 10) / 10;
-  // wet: rain expected today · puddles: it rained yesterday or overnight
-  return { hrs, morning, peak, night, cold, rain, todayMm, prevMm, weather, swing: peak - cold >= 8 && peak >= 23, wet: rain >= 50 || todayMm >= 1, puddles: prevMm >= 2 };
+  // wet: rain expected while you're out · puddles: it rained before you leave
+  return { hrs, morning, peak, night, cold, rain, todayMm, prevMm, weather, place, swing: peak - cold >= 8 && peak >= 23, wet: rain >= 50 || todayMm >= 1, puddles: prevMm >= 2 };
 }
 
 function explain(o, ctx) { const why = []; score(o, ctx, why); return [...new Set(why)].slice(0, 4); }
 
-const api = { setT, nm, isShort, thermalFor, SWATCH, applyWardrobe, BASE, wxSummary, ITEMS, BY, GROUPS, COLOR, MODES, WEATHER, ymd, parse, addDays, diffDays, blocked, soft, generate, pick, finish, explain, sigOf, thOf, comp, favPairs, layerOk };
+const api = { innerWeather, setT, nm, isShort, thermalFor, SWATCH, applyWardrobe, BASE, wxSummary, ITEMS, BY, GROUPS, COLOR, MODES, WEATHER, ymd, parse, addDays, diffDays, blocked, soft, generate, pick, finish, explain, sigOf, thOf, comp, favPairs, layerOk };
 if (typeof module !== 'undefined') module.exports = api; else root.Closet = api;
 })(this);

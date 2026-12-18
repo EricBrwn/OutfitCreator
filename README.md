@@ -23,7 +23,7 @@ Builds your daily outfit from your own clothes, based on the real weather, what'
 
 ## Your morning in 3 steps
 
-1. **Open the app.** It already has your day's weather (6 am to 10 pm) and knows what's clean.
+1. **Open the app.** It already has the weather for the hours you'll be out and knows what's clean. Going out at night instead? Change the hours and whether you'll be indoors or outdoors.
 2. **See your outfit:** jacket, layer, tee, pants, shoes, socks and accessories, with the reason behind each pairing.
 3. **Tap "I'm wearing it".** Whatever needs washing goes to the laundry automatically and your history updates.
 
@@ -33,7 +33,9 @@ Not feeling it? Tap **Shuffle**. Want a specific piece? Tap **Swap** and the app
 
 | | Rule |
 |---|---|
-| 🌡️ **Weather** | Uses the hourly feels-like temperature. If the morning is cold and the afternoon is hot, it picks layers you can take off, with a tee that looks good on its own. |
+| 🌡️ **Weather** | Uses the hourly feels-like temperature, only for the hours you'll be out. If it starts cold and gets hot, it picks layers you can take off, with a tee that looks good on its own. |
+| 🕕 **Your hours** | Each plan has its usual hours (Tec 6 am–10 pm, Hangout 5–11 pm, Date 7–11 pm…), and you can change them for the day. |
+| 🏠 **Indoors, outdoors or both** | **Indoors:** what you keep on is sized for a warm room, plus a jacket for the trip there and back (and no thermal). **Both** (like campus): layers you take off and put back on. **Outdoors:** counted 2° colder, since there's no break from the cold. |
 | 🌧️ **Rain and puddles** | If it's raining today, **or it rained yesterday and there are puddles**, it avoids the white sneakers and light pants and prefers the boots. |
 | 🧺 **Laundry** | Tees and shirts: one wear, then into the laundry. Pants, hoodies and sweaters count their wears and tell you when they're due for a wash. Own several identical pieces? They go to the basket one by one. |
 | 🧥 **Thermal base layer** | It can't come off during the day, so it only shows up when the whole day stays cold, or as a layered look (long sleeves under a short-sleeve tee) on a day that stays cool. |

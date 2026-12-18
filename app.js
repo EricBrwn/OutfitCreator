@@ -160,17 +160,22 @@ async function loadWx(force) {
   } catch (e) { wxFail = true; }
   render();
 }
+// Forecast for the hours you'll be out; hours past 24 belong to the next morning
 function wxFor(date) {
   if (!WX || !WX.time) return null;
-  const hrs = [], prev = C.addDays(date, -1);
-  let prevMm = 0; // rain from yesterday and from today before 6 am
+  const dd = day(date), from = dd.from, to = dd.to;
+  const hrs = [], prev = C.addDays(date, -1), next = C.addDays(date, 1);
+  let prevMm = 0; // rain in the 24 hours before you leave
   WX.time.forEach((t, i) => {
-    const d = t.slice(0, 10), h = +t.slice(11, 13), r = (WX.r && WX.r[i]) || 0;
-    if (d === prev || (d === date && h < 6)) prevMm += r;
-    if (d === date && h >= 6 && h <= 22 && WX.a[i] != null) hrs.push({ h, t: WX.t[i], a: WX.a[i], p: WX.p[i] || 0, r });
+    const d = t.slice(0, 10), h0 = +t.slice(11, 13), r = (WX.r && WX.r[i]) || 0;
+    const h = d === date ? h0 : d === next ? h0 + 24 : d === prev ? h0 - 24 : null;
+    if (h === null) return;
+    if (h < from && h >= from - 24) prevMm += r;
+    if (h >= from && h <= to && WX.a[i] != null) hrs.push({ h, t: WX.t[i], a: WX.a[i], p: WX.p[i] || 0, r });
   });
-  return hrs.length >= 12 ? C.wxSummary(hrs, prevMm) : null;
+  return hrs.length >= Math.min(3, to - from + 1) && hrs.length ? C.wxSummary(hrs, prevMm, dd.place) : null;
 }
+const hourName = h => new Intl.DateTimeFormat(LOCALE[LANG], { hour: 'numeric' }).format(new Date(2000, 0, 1, h % 24));
 function effWeather(date) { const d = day(date); if (d.weather !== 'auto') return d.weather; const w = wxFor(date); return w ? w.weather : guessWeather(); }
 
 (async () => {
@@ -199,6 +204,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Days ----------
+// Usual hours and setting for each plan (end hours past 24 go into the next morning)
+const PLAN_DEF = { school: [6, 22, 'both'], hangout: [17, 23, 'inside'], date: [19, 23, 'both'], event: [18, 24, 'inside'], vanttec: [8, 20, 'both'], tactical: [6, 22, 'outside'] };
+function planDefaults(d) { const p = PLAN_DEF[d.mode] || PLAN_DEF.school; d.from = p[0]; d.to = p[1]; d.place = p[2]; }
 let view = 'today';
 const curDate = () => view === 'today' ? today() : C.addDays(today(), 1);
 function guessWeather() {
@@ -212,7 +220,9 @@ function day(date) {
     const dw = C.parse(date).getDay();
     S.days[date] = { mode: dw >= 1 && dw <= 5 ? 'school' : 'hangout', weather: 'auto', dressUp: false, sockPref: null, underPref: null, pins: {}, rej: [], cur: null, key: '', shuf: 0, done: false };
   }
-  return S.days[date];
+  const d = S.days[date];
+  if (d.from == null) planDefaults(d);
+  return d;
 }
 (function prune() { const lim = C.addDays(today(), -10); for (const k in S.days) if (k < lim) delete S.days[k]; })();
 
@@ -239,9 +249,9 @@ function ctxFor(date) {
     const t = day(today());
     if (!LOG.some(e => e.date === today()) && t.cur) { items = applyWear(clone(S.items), C.finish(t.cur, ctxFor(today())), today()); log = LOG.concat([{ date: today(), o: t.cur }]); }
   }
-  return { date, mode: d.mode, weather: effWeather(date), wx: wxFor(date), dressUp: d.dressUp, sockPref: d.sockPref, underPref: d.underPref ?? null, pins: d.pins, rej: d.rej, items, log, th: S.th };
+  return { date, mode: d.mode, place: d.place, weather: effWeather(date), wx: wxFor(date), dressUp: d.dressUp, sockPref: d.sockPref, underPref: d.underPref ?? null, pins: d.pins, rej: d.rej, items, log, th: S.th };
 }
-const keyOf = (d, date) => { const w = wxFor(date); return [d.mode, effWeather(date), d.dressUp ? 1 : 0, d.underPref ?? '', w && w.swing ? 1 : 0, w && (w.wet || w.puddles) ? 1 : 0, w && w.peak <= 21 ? 1 : 0, JSON.stringify(d.pins)].join('|'); };
+const keyOf = (d, date) => { const w = wxFor(date); return [d.mode, d.from, d.to, d.place, effWeather(date), d.dressUp ? 1 : 0, d.underPref ?? '', w && w.swing ? 1 : 0, w && (w.wet || w.puddles) ? 1 : 0, w && w.peak <= 21 ? 1 : 0, JSON.stringify(d.pins)].join('|'); };
 let lastGen = null;
 function outfitFor(date) {
   const d = day(date), ctx = ctxFor(date);
@@ -271,6 +281,9 @@ function renderHeader() {
   const w = wxFor(date), eff = effWeather(date), auto = d.weather === 'auto';
   $('weathers').innerHTML = (w ? `<button data-weather="auto" aria-pressed="${auto}">${esc(T('Auto · {0}° to {1}°', w.cold, w.peak))}</button>` : '') + Object.entries(C.WEATHER).map(([k, m]) => `<button data-weather="${k}" aria-pressed="${(!auto || !w) && eff === k}">${esc(T(m.n))}</button>`).join('');
   $('tDress').setAttribute('aria-pressed', d.dressUp);
+  const opt = (a, b, cur) => { let o = ''; for (let h = a; h <= b; h++) o += `<option value="${h}" ${h === cur ? 'selected' : ''}>${esc(hourName(h))}</option>`; return o; };
+  $('tFrom').innerHTML = opt(5, 23, d.from); $('tTo').innerHTML = opt(d.from + 1, 27, d.to);
+  $('places').innerHTML = [['inside', 'Indoors'], ['both', 'Both'], ['outside', 'Outdoors']].map(([k, n]) => `<button data-place="${k}" aria-pressed="${d.place === k}">${esc(T(n))}</button>`).join('');
 }
 
 // ---------- Render: alerts ----------
@@ -310,11 +323,14 @@ function renderWx() {
   const date = curDate(), w = wxFor(date), d = day(date);
   if (!w) { $('wx').innerHTML = wxFail && !WX ? `<p class="muted wxn">${esc(T('Pick the weather by hand here. The version installed on your phone (GitHub Pages) connects to the forecast automatically.'))}</p>` : ''; return; }
   const lo = Math.min(...w.hrs.map(x => x.a)), hi = Math.max(...w.hrs.map(x => x.a)), span = Math.max(hi - lo, 1);
-  const wetTip = w.wet ? ' ' + T('Rain expected: boots, no white sneakers.') : w.puddles ? ' ' + T('It rained yesterday ({0} mm): watch out for puddles.', w.prevMm) : '';
-  const tip = w.swing ? T('Starts at {0}° and reaches {1}°: layers you can take off and carry easily.', w.cold, w.peak) : w.weather === 'cold' ? T('Cold most of the day: wear a real jacket.') : w.weather === 'hot' ? T('Hot all day: no layers.') : T('Steady temperature throughout the day.');
-  $('wx').innerHTML = `<div class="wxc"><div class="wxs"><div><span>${esc(T('6 to 9 am'))}</span><b>${w.morning}°</b></div><div><span>${esc(T('Afternoon'))}</span><b>${w.peak}°</b></div><div><span>${esc(T('Night'))}</span><b>${w.night}°</b></div><div><span>${esc(T('Rain today'))}</span><b>${w.rain}%</b></div>${w.prevMm ? `<div><span>${esc(T('Rain yesterday'))}</span><b>${w.prevMm} mm</b></div>` : ''}</div>
-    <div class="wxb" aria-hidden="true">${w.hrs.map(x => `<i style="height:${18 + (x.a - lo) / span * 82}%" title="${x.h}:00 · ${Math.round(x.a)}°"></i>`).join('')}</div><div class="wxl"><span>6 am</span><span>2 pm</span><span>10 pm</span></div>
-    <p>${esc(tip + wetTip)} <span class="muted">${esc(T('Feels-like temperature at {0}.', locName()))}${d.weather !== 'auto' ? ' ' + esc(T('You set the weather manually.')) : ''}</span></p></div>`;
+  const wetTip = w.wet ? ' ' + T('Rain expected: boots, no white sneakers.') : w.puddles ? ' ' + T('It rained before you leave ({0} mm): watch out for puddles.', w.prevMm) : '';
+  const cold = w.weather === 'cold' || w.weather === 'cool';
+  const tip = d.place === 'inside' ? (cold ? T('Mostly indoors: an outfit that’s comfortable inside, and a jacket for the trip ({0}° when you leave, {1}° when you return).', w.morning, w.night) : T('Mostly indoors and it’s not cold: no jacket needed.'))
+    : w.swing ? T('Starts at {0}° and reaches {1}°: layers you can take off and carry easily.', w.cold, w.peak) : w.weather === 'cold' ? (d.place === 'outside' ? T('Cold the whole time and you’ll be outside: dress warm.') : T('Cold most of the time: wear a real jacket.')) : w.weather === 'hot' ? T('Hot the whole time: no layers.') : T('Steady temperature while you’re out.');
+  const ends = w.hrs[w.hrs.length - 1].h, mid = Math.round((w.hrs[0].h + ends) / 2);
+  $('wx').innerHTML = `<div class="wxc"><div class="wxs"><div><span>${esc(T('Leaving · {0}', hourName(w.hrs[0].h)))}</span><b>${w.morning}°</b></div><div><span>${esc(T('Warmest'))}</span><b>${w.peak}°</b></div><div><span>${esc(T('Returning · {0}', hourName(ends)))}</span><b>${w.night}°</b></div><div><span>${esc(T('Rain'))}</span><b>${w.rain}%</b></div>${w.prevMm ? `<div><span>${esc(T('Rain before you leave'))}</span><b>${w.prevMm} mm</b></div>` : ''}</div>
+    <div class="wxb" aria-hidden="true">${w.hrs.map(x => `<i style="height:${18 + (x.a - lo) / span * 82}%" title="${esc(hourName(x.h))} · ${Math.round(x.a)}°"></i>`).join('')}</div><div class="wxl"><span>${esc(hourName(w.hrs[0].h))}</span><span>${esc(hourName(mid))}</span><span>${esc(hourName(ends))}</span></div>
+    <p>${esc(tip + wetTip)} <span class="muted">${esc(T('Feels-like temperature at {0}.', locName()))}${d.place === 'outside' ? ' ' + esc(T('Counted 2° colder because you’ll be outside the whole time.')) : ''}${d.weather !== 'auto' ? ' ' + esc(T('You set the weather manually.')) : ''}</span></p></div>`;
 }
 
 // ---------- Render: outfit ----------
@@ -689,6 +705,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const t = ev.target;
   if (t.id === 'lang') { setLang(t.value); return; }
+  if (t.id === 'tFrom' || t.id === 'tTo') { const d = day(curDate()); d[t.id === 'tFrom' ? 'from' : 'to'] = +t.value; if (d.to <= d.from) d.to = Math.min(27, d.from + 1); regen(d); save(); render(); return; }
   const D = t.dataset;
   if (D.sel) { t.checked ? sel.add(D.sel) : sel.delete(D.sel); $('washSel').disabled = !sel.size; return; }
   if (!F) return;
@@ -711,7 +728,7 @@ function wear() {
   const prev = {};
   for (const id of Object.values(full)) if (id) prev[id] = S.items[id] ? clone(S.items[id]) : null;
   applyWear(S.items, full, date);
-  const e = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date, ts: Date.now(), mode: d.mode, weather: effWeather(date), dressUp: d.dressUp, sockPref: d.sockPref, underPref: d.underPref ?? null, o: full, fav: false, prev };
+  const e = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date, ts: Date.now(), mode: d.mode, from: d.from, to: d.to, place: d.place, weather: effWeather(date), dressUp: d.dressUp, sockPref: d.sockPref, underPref: d.underPref ?? null, o: full, fav: false, prev };
   LOG.push(e); d.done = true;
   save(); saveLog(e); render();
   const gone = [full.under, full.base, full.socks && BY[full.socks].g === 'sock' ? full.socks : null].filter(Boolean).map(id => nm(BY[id]));
@@ -739,7 +756,8 @@ document.addEventListener('click', ev => {
   if (D.startLoc) { navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { S.loc = { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), name: 'your location' }; saveLocal(); render(); }, () => toast(T('Couldn’t read your location here.'))) : toast(T('Your browser doesn’t share location.')); return; }
   // Outfit
   if (b.id === 'dToday' || b.id === 'dTomorrow') { view = b.id === 'dToday' ? 'today' : 'tomorrow'; if (location.hash && location.hash !== '#today') location.hash = 'today'; render(); return; }
-  if (D.mode) { d.mode = D.mode; if (C.MODES[D.mode].dressUp) d.dressUp = true; regen(d); save(); render(); return; }
+  if (D.mode) { d.mode = D.mode; planDefaults(d); if (C.MODES[D.mode].dressUp) d.dressUp = true; regen(d); save(); render(); return; }
+  if (D.place) { d.place = D.place; regen(d); save(); render(); return; }
   if (D.weather) { d.weather = D.weather; regen(d); save(); render(); return; }
   if (b.id === 'tDress' || D.dress) { d.dressUp = D.dress ? true : !d.dressUp; regen(d); save(); render(); return; }
   if (D.socks) { d.sockPref = pref(D.socks); save(); closeSheet(); render(); return; }
