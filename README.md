@@ -39,6 +39,7 @@ Not feeling it? Tap **Shuffle**. Want a specific piece? Tap **Swap** and the app
 | 🌧️ **Rain and puddles** | If it's raining today, **or it rained yesterday and there are puddles**, it avoids the white sneakers and light pants and prefers the boots. |
 | 🧺 **Laundry** | Tees and shirts: one wear, then into the laundry. Pants, hoodies and sweaters count their wears and tell you when they're due for a wash. Own several identical pieces? They go to the basket one by one. |
 | 🧥 **Thermal base layer** | It can't come off during the day, so it only shows up when the whole day stays cold, or as a layered look (long sleeves under a short-sleeve tee) on a day that stays cool. |
+| 🧥 **Didn't wear it** | The app may suggest a jacket just in case. If you didn't end up putting it on (a short car ride, say), tap **Didn't wear it** after logging and that day won't count toward its wash. Works for the jacket, the layer and the scarf, for today's and yesterday's outfits. |
 | 🔁 **Rotation** | Never the same pants two days in a row. An exact combination doesn't repeat within 7 days. |
 | 🎨 **Color** | One bold color, at most one plaid, and contrast between top and bottom. |
 | ✨ **Dress up** | The nicest pieces only come out when you ask for them, or on dates and events, so they stay special. |

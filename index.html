@@ -93,6 +93,9 @@ main{padding-block:22px 80px}
 .tile .nm{font-weight:600;line-height:1.25}
 .tile .ac{display:flex;gap:6px;padding:8px 10px 10px;margin-top:auto}
 .tile .ac button{flex:1 1 auto;min-height:38px;padding:0 8px;font-size:14px;white-space:nowrap}
+.tile.skipped .ph img{opacity:.35;filter:grayscale(1)}
+.tile.skipped .nm{color:var(--mute);text-decoration:line-through}
+.thumbs img.off{opacity:.35;filter:grayscale(1)}
 .tile.none .ph{display:grid;place-items:center;color:var(--mute);text-align:center;padding:12px;font-size:14px}
 .accs{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .acc{display:flex;align-items:center;gap:10px;min-height:50px;font-weight:400;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 14px 4px 4px;font-size:14px}
@@ -239,6 +242,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
   <ol class="rules">
     <li data-t="Tees, shirts and polos: one day, then into the laundry. Special socks and thermals too. If you own several identical pieces, they go to the basket one by one.">Tees, shirts and polos: one day, then into the laundry. Special socks and thermals too. If you own several identical pieces, they go to the basket one by one.</li>
     <li data-t="Pants, hoodies and sweaters count their wears and warn you when they reach the limits below. You can say &quot;2 more wears&quot;.">Pants, hoodies and sweaters count their wears and warn you when they reach the limits below. You can say "2 more wears".</li>
+    <li data-t="Suggested pieces you didn’t end up putting on (like a jacket for a short car ride) can be marked &quot;Didn’t wear it&quot; after logging, so they don’t count toward their wash.">Suggested pieces you didn’t end up putting on (like a jacket for a short car ride) can be marked "Didn’t wear it" after logging, so they don’t count toward their wash.</li>
     <li data-t="Never the same pants two days in a row.">Never the same pants two days in a row.</li>
     <li data-t="An exact combination doesn’t repeat within 7 days: Monday’s outfit can come back next Tuesday at the earliest.">An exact combination doesn’t repeat within 7 days: Monday’s outfit can come back next Tuesday at the earliest.</li>
     <li data-t="Pieces marked &quot;Only when dressing up&quot; show up only with &quot;Dress up&quot;, or on Date and Event plans.">Pieces marked "Only when dressing up" show up only with "Dress up", or on Date and Event plans.</li>

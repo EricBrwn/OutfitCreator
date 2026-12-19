@@ -335,11 +335,13 @@ function renderWx() {
 
 // ---------- Render: outfit ----------
 const SLOT = { outer: 'Jacket', layer: 'Layer', base: 'Base', bottom: 'Pants', shoes: 'Shoes', socks: 'Socks', under: 'Base layer' };
-function tile(slot, id, pinned, why, ro) {
+function tile(slot, id, pinned, why, ro, e) {
   if (!id || !BY[id]) return '';
-  const x = BY[id];
-  const ac = ro ? '' : `<button data-pick="${slot}">${esc(T('Swap'))}</button><button data-skip="${id}">${esc(view === 'today' ? T('Not today') : T('Not tomorrow'))}</button>`;
-  return `<div class="tile"><div class="ph">${img(id)}${pinned ? `<span class="pin">${esc(T('Pinned'))}</span>` : ''}</div><div class="tx"><div class="sl">${esc(T(SLOT[slot]))}${why ? ' · ' + esc(why) : ''}</div><div class="nm">${esc(nm(x))}</div></div><div class="ac">${ac}</div></div>`;
+  const x = BY[id], off = e && (e.skip || []).includes(id);
+  let ac = ro ? '' : `<button data-pick="${slot}">${esc(T('Swap'))}</button><button data-skip="${id}">${esc(view === 'today' ? T('Not today') : T('Not tomorrow'))}</button>`;
+  if (e && SKIPPABLE.includes(slot) && canSkip(e)) ac = `<button data-worn="${id}" data-entry="${e.id}" aria-pressed="${!!off}">${esc(off ? T('I did wear it') : T('Didn’t wear it'))}</button>`;
+  if (off) why = T('not worn · not counted');
+  return `<div class="tile${off ? ' skipped' : ''}"><div class="ph">${img(id)}${pinned ? `<span class="pin">${esc(T('Pinned'))}</span>` : ''}</div><div class="tx"><div class="sl">${esc(T(SLOT[slot]))}${why ? ' · ' + esc(why) : ''}</div><div class="nm">${esc(nm(x))}</div></div><div class="ac">${ac}</div></div>`;
 }
 // What the closet still needs before the app can build an outfit
 function missingBasics() {
@@ -357,7 +359,7 @@ function renderOutfit() {
   const todays = LOG.filter(e => e.date === date);
   if (view === 'today' && d.done && todays.length) {
     const e = todays[todays.length - 1];
-    $('outfit').innerHTML = `<span class="done">${esc(T('Logged ✓'))}</span>${boardHTML(e.o, {}, e.mode, true)}<div class="bar"><button class="heart" data-fav="${e.id}" aria-pressed="${!!e.fav}">${esc(e.fav ? T('Loved it') : T('Love this one'))}</button><button data-undo="${e.id}">${esc(T('Undo log'))}</button><button data-again="1">${esc(T('Another outfit for today'))}</button></div><p class="muted">${esc(T('"Another outfit for today" is for when you change later, like going out at night: whatever you already wore today stays out.'))}</p>`;
+    $('outfit').innerHTML = `<span class="done">${esc(T('Logged ✓'))}</span>${boardHTML(e.o, {}, e.mode, true, e)}<div class="bar"><button class="heart" data-fav="${e.id}" aria-pressed="${!!e.fav}">${esc(e.fav ? T('Loved it') : T('Love this one'))}</button><button data-undo="${e.id}">${esc(T('Undo log'))}</button><button data-again="1">${esc(T('Another outfit for today'))}</button></div><p class="muted">${esc(T('"Another outfit for today" is for when you change later, like going out at night: whatever you already wore today stays out.'))}${e.o.outer || e.o.layer || e.o.scarf ? ' ' + esc(T('Didn’t end up putting on the jacket or a layer? Tap "Didn’t wear it" so it doesn’t count toward its wash.')) : ''}</p>`;
     return;
   }
   const o = outfitFor(date);
@@ -374,12 +376,12 @@ function renderOutfit() {
     <div class="bar">${view === 'today' ? `<button class="pri" id="wear">${esc(T('I’m wearing it'))}</button>` : ''}<button id="shuffle">${esc(T('Shuffle'))}</button>${Object.keys(d.pins).length || d.rej.length ? `<button id="clearPins" class="ghost">${esc(T('Clear pins and skips'))}</button>` : ''}</div>
     ${view === 'tomorrow' ? `<p class="muted">${esc(T('This plan assumes you wear today’s outfit today. Confirm it tomorrow with "I’m wearing it".'))}</p>` : ''}`;
 }
-function boardHTML(o, pins, mode, ro) {
+function boardHTML(o, pins, mode, ro, e) {
   const p = pins || {};
   const none = (slot, t) => `<div class="tile none"><div class="ph">${esc(t)}</div><div class="tx"><div class="sl">${esc(T(SLOT[slot]))}</div></div><div class="ac"><button data-pick="${slot}">${esc(T('Add'))}</button></div></div>`;
   let h = '<div class="board">';
-  h += o.outer ? tile('outer', o.outer, 'outer' in p, '', ro) : '';
-  h += o.layer ? tile('layer', o.layer, 'layer' in p, BY[o.layer] && BY[o.layer].lt === 'open' ? T('worn open') : '', ro) : '';
+  h += o.outer ? tile('outer', o.outer, 'outer' in p, '', ro, e) : '';
+  h += o.layer ? tile('layer', o.layer, 'layer' in p, BY[o.layer] && BY[o.layer].lt === 'open' ? T('worn open') : '', ro, e) : '';
   h += tile('base', o.base, 'base' in p, o.layer && BY[o.layer] && BY[o.layer].lt === 'mock' ? T('underneath') : '', ro);
   h += tile('bottom', o.bottom, 'bottom' in p, '', ro);
   h += tile('shoes', o.shoes, 'shoes' in p, '', ro);
@@ -392,7 +394,7 @@ function boardHTML(o, pins, mode, ro) {
   else if (!ro && thermals.length) h += `<button class="acc off" data-pick="under">${img(thermals[0].id)}${esc(T('No thermal today'))}</button>`;
   if (o.socks) h += chip(o.socks, 'socks');
   h += C.ITEMS.filter(x => x.r.includes('acc')).map(x => chip(x.id)).join('');
-  if (o.scarf) h += chip(o.scarf);
+  if (o.scarf) h += e && canSkip(e) ? `<button class="acc${(e.skip || []).includes(o.scarf) ? ' off' : ''}" data-worn="${o.scarf}" data-entry="${e.id}">${img(o.scarf)}${esc(nm(BY[o.scarf]))}${(e.skip || []).includes(o.scarf) ? ' · ' + esc(T('not counted')) : ''}</button>` : chip(o.scarf);
   if (mode === 'school') h += C.ITEMS.filter(x => x.r.includes('school')).map(x => chip(x.id)).join('');
   return h + '</div>';
 }
@@ -450,7 +452,8 @@ function renderHist() {
   $('hist').innerHTML = [...LOG].reverse().slice(0, 60).map(e => {
     const ids = ['outer', 'layer', 'base', 'bottom', 'shoes'].map(k => e.o[k]).filter(id => id && BY[id]);
     const canUndo = e.date === today();
-    return `<div class="ent"><div class="hd"><b>${esc(fmt(e.date))}</b><span class="muted">${esc(C.MODES[e.mode] ? modeName(e.mode) : '')} · ${esc(C.WEATHER[e.weather] ? T(C.WEATHER[e.weather].n) : T('Auto'))}</span></div><div class="thumbs">${ids.map(id => img(id)).join('')}</div><div class="nm">${ids.map(id => esc(nm(BY[id]))).join(' · ')}</div><div class="row"><button class="heart" data-fav="${e.id}" aria-pressed="${!!e.fav}">${esc(T('Loved it'))}</button>${canUndo ? `<button data-undo="${e.id}">${esc(T('Undo'))}</button>` : `<button data-del="${e.id}">${esc(confirmDel === e.id ? T('Tap again to delete') : T('Delete'))}</button>`}</div></div>`;
+    const skips = canSkip(e) ? SKIPPABLE.map(k => e.o[k]).filter(id => id && BY[id]).map(id => { const off = (e.skip || []).includes(id); return `<button data-worn="${id}" data-entry="${e.id}" aria-pressed="${off}">${esc(T(off ? '{0}: not worn' : 'Didn’t wear: {0}', nm(BY[id])))}</button>`; }).join('') : '';
+    return `<div class="ent"><div class="hd"><b>${esc(fmt(e.date))}</b><span class="muted">${esc(C.MODES[e.mode] ? modeName(e.mode) : '')} · ${esc(C.WEATHER[e.weather] ? T(C.WEATHER[e.weather].n) : T('Auto'))}</span></div><div class="thumbs">${ids.map(id => img(id, (e.skip || []).includes(id) ? 'off' : '')).join('')}</div><div class="nm">${ids.map(id => esc(nm(BY[id])) + ((e.skip || []).includes(id) ? ' (' + esc(T('not worn')) + ')' : '')).join(' · ')}</div>${skips ? `<div class="row">${skips}</div>` : ''}<div class="row"><button class="heart" data-fav="${e.id}" aria-pressed="${!!e.fav}">${esc(T('Loved it'))}</button>${canUndo ? `<button data-undo="${e.id}">${esc(T('Undo'))}</button>` : `<button data-del="${e.id}">${esc(confirmDel === e.id ? T('Tap again to delete') : T('Delete'))}</button>`}</div></div>`;
   }).join('');
   const cnt = C.ITEMS.filter(x => !['acc', 'school', 'socks', 'scarf'].includes(x.r[0])).map(x => [x, (S.items[x.id] || {}).total || 0]).sort((a, b) => b[1] - a[1]);
   const max = (cnt[0] && cnt[0][1]) || 1, first = LOG[0].date;
@@ -741,6 +744,32 @@ function undo(id) {
   const d = day(e.date); if (!LOG.some(x => x.date === e.date)) d.done = false;
   save(); render();
 }
+// "Didn't wear it": a piece suggested just in case (a jacket for a short car ride) stops counting
+// toward its wash and its rotation for that day; tapping again counts it back
+const SKIPPABLE = ['outer', 'layer', 'scarf'];
+const canSkip = e => C.diffDays(today(), e.date) <= 1;
+function toggleWorn(e, id) {
+  e.skip = e.skip || [];
+  const s = it(id), x = BY[id], was = e.skip.includes(id);
+  const oneWear = x && (x.g === 'top' || x.g === 'sock'); // pieces that go straight to the basket after one wear
+  if (!was) {
+    if (x && x.g) s.wears = Math.max(0, (s.wears || 0) - 1);
+    if (oneWear) { if ((x.qty || 1) > 1) { s.dirty = Math.max(0, (s.dirty || 0) - 1); s.basket = s.dirty >= x.qty; } else s.basket = !!((e.prev || {})[id] || {}).basket; }
+    s.total = Math.max(0, (s.total || 0) - 1);
+    if (s.last === e.date) { const p = (e.prev || {})[id]; const other = LOG.filter(o => o !== e && o.date === e.date && Object.values(o.o).includes(id) && !(o.skip || []).includes(id)).length; if (!other) { if (p && p.last) s.last = p.last; else delete s.last; } }
+    e.skip.push(id);
+  } else {
+    if (x && x.g) s.wears = (s.wears || 0) + 1;
+    if (oneWear) { if ((x.qty || 1) > 1) { s.dirty = (s.dirty || 0) + 1; s.basket = s.dirty >= x.qty; } else s.basket = true; }
+    s.total = (s.total || 0) + 1;
+    if (!s.last || s.last < e.date) s.last = e.date;
+    e.skip = e.skip.filter(k => k !== id);
+  }
+  for (const k in S.days) if (k > e.date) regen(S.days[k]);
+  save(); saveLog(e); render();
+  toast(T(was ? '{0}: counted again.' : '{0}: not counted this time.', nm(x)));
+}
+
 function wash(ids) {
   for (const id of ids) { const s = it(id); s.basket = false; s.wears = 0; s.snooze = 0; s.dirty = 0; }
   for (const k in S.days) if (k >= today()) regen(S.days[k]);
@@ -802,6 +831,7 @@ document.addEventListener('click', ev => {
   if (b.id === 'fCancel') { const wasEdit = editId; F = newForm(); editId = null; if (wasEdit) location.hash = 'closet'; render(); return; }
   if (b.id === 'fDel') { if (!confirmDelItem) { confirmDelItem = true; renderAdd(); return; } const n = nm(BY[editId]); removeItem(editId); toast(T('{0} removed. You can restore it from the Add tab.', n)); F = null; editId = null; confirmDelItem = false; location.hash = 'closet'; render(); return; }
   // History
+  if (D.worn && D.entry) { const e = LOG.find(x => x.id === D.entry); if (e) toggleWorn(e, D.worn); return; }
   if (D.fav) { const e = LOG.find(x => x.id === D.fav); if (e) { e.fav = !e.fav; saveLog(e); render(); } return; }
   if (D.undo) { undo(D.undo); return; }
   if (D.del) { if (confirmDel === D.del) { LOG = LOG.filter(x => x.id !== D.del); dropLog(D.del); confirmDel = null; save(); } else confirmDel = D.del; renderHist(); return; }
