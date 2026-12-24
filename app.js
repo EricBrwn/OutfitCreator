@@ -36,7 +36,7 @@ const srcOf = id => PH[id] || (C.BASE.some(x => x.id === id) ? `i/${id}.jpg` : s
 const img = (id, cls = '') => `<img src="${esc(srcOf(id))}" alt="" loading="lazy" class="${WIDE.has(id) || (BY[id] && BY[id].wide) ? 'wide ' : ''}${cls}">`;
 
 // ---------- State ----------
-const blank = () => ({ v: 5, ts: 0, items: {}, th: {}, days: {}, lastWash: null, delLog: [], wardrobe: { base: 'sample', custom: {}, edits: {}, removed: [] } });
+const blank = () => ({ v: 5, ts: 0, items: {}, th: {}, days: {}, lastWash: null, delLog: [], wardrobe: { base: 'sample', custom: {}, edits: {}, removed: [] }, trips: {} });
 let S = blank(), LOG = [];
 try { const raw = localStorage.getItem(LS) || localStorage.getItem(LS_OLD); if (raw) { const d = JSON.parse(raw); S = Object.assign(blank(), d.S, { v: (d.S && d.S.v) || 1 }); LOG = d.LOG || []; } } catch (e) { }
 
@@ -159,7 +159,7 @@ async function loadWx(force) {
   const L = loc();
   if (!force && WX && WX.r && WX.lat === L.lat && WX.lon === L.lon && Date.now() - WX.fetched < 2 * 3600e3) return;
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation&timezone=auto&past_days=1&forecast_days=3`);
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation&timezone=auto&past_days=1&forecast_days=16`);
     if (!r.ok) throw 0;
     const j = await r.json();
     WX = { fetched: Date.now(), lat: L.lat, lon: L.lon, time: j.hourly.time, t: j.hourly.temperature_2m, a: j.hourly.apparent_temperature, p: j.hourly.precipitation_probability, r: j.hourly.precipitation };
@@ -216,7 +216,8 @@ document.addEventListener('visibilitychange', () => {
 const PLAN_DEF = { school: [6, 22, 'both'], hangout: [17, 23, 'inside'], date: [19, 23, 'both'], event: [18, 24, 'inside'], vanttec: [8, 20, 'both'], tactical: [6, 22, 'outside'] };
 function planDefaults(d) { const p = PLAN_DEF[d.mode] || PLAN_DEF.school; d.from = p[0]; d.to = p[1]; d.place = p[2]; }
 let view = 'today';
-const curDate = () => view === 'today' ? today() : C.addDays(today(), 1);
+let planDate = null; // day open in the calendar
+const curDate = () => curView() === 'calendar' ? calDate() : view === 'today' ? today() : C.addDays(today(), 1);
 function guessWeather() {
   const ks = Object.keys(S.days).sort().reverse().filter(k => S.days[k].weather && S.days[k].weather !== 'auto');
   if (ks.length) return S.days[ks[0]].weather;
@@ -251,25 +252,45 @@ function applyWear(items, o, date) {
   }
   return items;
 }
+// Days you planned in the calendar (or a trip) after a date, with the outfit locked for each one
+const plansFrom = date => Object.keys(S.days).filter(k => k > date && S.days[k].planned && S.days[k].lock).sort().map(k => ({ date: k, o: S.days[k].lock, chosen: Object.values(S.days[k].pins).filter(Boolean) }));
+const dayName = s => { const t = new Intl.DateTimeFormat(LOCALE[LANG], { weekday: 'long', day: 'numeric' }).format(C.parse(s)); return t; };
 function ctxFor(date) {
   const d = day(date);
   let items = S.items, log = LOG;
-  if (date !== today()) {
+  if (date > today()) {
     const t = day(today());
-    if (!LOG.some(e => e.date === today()) && t.cur) { items = applyWear(clone(S.items), C.finish(t.cur, ctxFor(today())), today()); log = LOG.concat([{ date: today(), o: t.cur }]); }
+    items = clone(S.items);
+    if (!LOG.some(e => e.date === today()) && t.cur) { applyWear(items, C.finish(t.cur, ctxFor(today())), today()); log = LOG.concat([{ date: today(), o: t.cur }]); }
+    // Count what the plans in between will use
+    for (const p of plansFrom(today())) if (p.date < date) { applyWear(items, p.o, p.date); log = log.concat([{ date: p.date, o: p.o }]); }
+    // A piece you picked for a future day can be planned even if it's in the laundry now: the app reminds you to wash it
+    for (const id of Object.values(d.pins)) if (id && items[id] && items[id].basket) Object.assign(items[id], { basket: false, wears: 0, dirty: 0 });
   }
-  return { date, mode: d.mode, place: d.place, weather: effWeather(date), wx: wxFor(date), dressUp: d.dressUp, sockPref: d.sockPref, underPref: d.underPref ?? null, pins: d.pins, rej: d.rej, items, log, th: S.th };
+  const later = plansFrom(date), trip = d.trip && S.trips[d.trip];
+  const reserved = C.reserve(later, date, items, S.th);
+  const rej = d.rej.concat(later.filter(p => C.diffDays(p.date, date) <= 7 && p.o.sig).map(p => p.o.sig));
+  return { date, mode: d.mode, place: d.place, weather: effWeather(date), wx: wxFor(date), dressUp: d.dressUp, sockPref: d.sockPref, underPref: d.underPref ?? null, pins: d.pins, rej, items, log, th: S.th, reserved, dateName: dayName, only: trip && trip.plan ? tripPieces(trip) : undefined };
 }
 const keyOf = (d, date) => { const w = wxFor(date); return [d.mode, d.from, d.to, d.place, effWeather(date), d.dressUp ? 1 : 0, d.underPref ?? '', w && w.swing ? 1 : 0, w && (w.wet || w.puddles) ? 1 : 0, w && w.peak <= 21 ? 1 : 0, JSON.stringify(d.pins)].join('|'); };
 let lastGen = null;
 function outfitFor(date) {
-  const d = day(date), ctx = ctxFor(date);
-  const ok = d.cur && d.key === keyOf(d, date) && ['base', 'layer', 'outer', 'bottom', 'shoes'].every(k => !d.cur[k] || !C.blocked(d.cur[k], ctx)) && ('bottom' in d.pins || !C.soft(d.cur.bottom, 'bottom', ctx));
+  const d = day(date), ctx = ctxFor(date), SL = ['base', 'layer', 'outer', 'bottom', 'shoes'];
+  if (d.planned && d.lock) {
+    // A planned outfit stays as it is; on the day itself every piece must really be available
+    const fine = SL.every(k => { const id = d.lock[k]; if (!id) return true; if (!BY[id] || ((S.items[id] || {}).repair ?? BY[id].repair)) return false; return date > today() || d.trip || !C.blocked(id, ctx); });
+    if (fine) { d.cur = Object.fromEntries(SL.map(k => [k, d.lock[k] || null])); d.cur.sig = C.sigOf(d.cur); d.key = keyOf(d, date); return C.finish(d.cur, ctx); }
+    d.lock = null;
+  }
+  const kept = d.cur && !d.planned && SL.some(k => d.cur[k] && !(k in d.pins) && ctx.reserved[d.cur[k]]) && d.rkey !== JSON.stringify(ctx.reserved);
+  const ok = !kept && d.cur && d.key === keyOf(d, date) && ['base', 'layer', 'outer', 'bottom', 'shoes'].every(k => !d.cur[k] || !C.blocked(d.cur[k], ctx)) && ('bottom' in d.pins || !C.soft(d.cur.bottom, 'bottom', ctx));
   if (!ok) {
     lastGen = C.generate(ctx);
     const o = C.pick(lastGen.list, date + keyOf(d, date) + d.shuf);
     d.cur = o ? { base: o.base, layer: o.layer, outer: o.outer, bottom: o.bottom, shoes: o.shoes, sig: o.sig } : null;
-    d.key = keyOf(d, date); saveLocal();
+    d.key = keyOf(d, date); d.rkey = JSON.stringify(ctx.reserved);
+    if (d.planned && d.cur) d.lock = Object.assign({}, d.cur, { socks: C.finish(d.cur, ctx).socks });
+    saveLocal();
   }
   return d.cur ? C.finish(d.cur, ctx) : null;
 }
@@ -322,6 +343,15 @@ function renderAlerts() {
       if (n >= 2) out.push(`<div class="al"><p>${esc(T('You’ve already dressed up {0} times this week. Save the nicer pieces a bit so they stand out when something special comes up.', n))}</p></div>`);
     }
   }
+  if (d.planned) out.push(`<div class="al"><p>${esc(d.trip && S.trips[d.trip] ? T('This outfit comes from your trip: {0}.', tripName(S.trips[d.trip])) : T('You planned this outfit in the calendar.'))}</p></div>`);
+  if (view === 'today') {
+    for (const p of plansFrom(today())) {
+      if (C.diffDays(p.date, today()) > 14 || S.days[p.date].trip) continue;
+      const dirty = ['base', 'layer', 'outer', 'bottom'].map(k => p.o[k]).filter(id => id && BY[id] && (S.items[id] || {}).basket);
+      if (dirty.length) out.push(`<div class="al w"><p>${esc(T('Wash this before {0}, you planned it for that day: {1}.', dayName(p.date), dirty.map(id => nm(BY[id])).join(', ')))}</p><button data-calday="${p.date}">${esc(T('See that day'))}</button></div>`);
+    }
+    for (const t of Object.values(S.trips)) { const n = C.diffDays(t.start, today()); if (t.plan && n >= 0 && n <= 5) out.push(`<div class="al"><p>${esc(n === 1 ? T('{0} starts tomorrow.', tripName(t)) : n ? T('{0} starts in {1} days.', tripName(t), n) : T('{0} starts today.', tripName(t)))}</p><button data-trip="${t.id}">${esc(T('See the suitcase'))}</button></div>`); }
+  }
   const un = C.ITEMS.filter(x => (S.items[x.id] || {}).unavail === date);
   if (un.length) out.push(`<div class="al"><p>${esc(view === 'today' ? T('Unavailable today:') : T('Unavailable tomorrow:'))} ${un.map(x => esc(nm(x))).join(', ')}.</p><button data-avail="1">${esc(T('They’re available again'))}</button></div>`);
   $('alerts').innerHTML = out.join('');
@@ -347,7 +377,7 @@ const SLOT = { outer: 'Jacket', layer: 'Layer', base: 'Base', bottom: 'Pants', s
 function tile(slot, id, pinned, why, ro, e) {
   if (!id || !BY[id]) return '';
   const x = BY[id], off = e && (e.skip || []).includes(id);
-  let ac = ro ? '' : `<button data-pick="${slot}">${esc(T('Swap'))}</button><button data-skip="${id}">${esc(view === 'today' ? T('Not today') : T('Not tomorrow'))}</button>`;
+  let ac = ro ? '' : `<button data-pick="${slot}">${esc(T('Swap'))}</button>${curView() === 'calendar' ? '' : `<button data-skip="${id}">${esc(view === 'today' ? T('Not today') : T('Not tomorrow'))}</button>`}`;
   if (e && SKIPPABLE.includes(slot) && canSkip(e)) ac = `<button data-worn="${id}" data-entry="${e.id}" aria-pressed="${!!off}">${esc(off ? T('I did wear it') : T('Didn’t wear it'))}</button>`;
   if (off) why = T('not worn · not counted');
   return `<div class="tile${off ? ' skipped' : ''}"><div class="ph">${img(id)}${pinned ? `<span class="pin">${esc(T('Pinned'))}</span>` : ''}</div><div class="tx"><div class="sl">${esc(T(SLOT[slot]))}${why ? ' · ' + esc(why) : ''}</div><div class="nm">${esc(nm(x))}</div></div><div class="ac">${ac}</div></div>`;
@@ -499,9 +529,9 @@ function renderWelcome() {
 }
 
 // ---------- Navigation ----------
-const VIEWS = ['today', 'closet', 'add', 'laundry', 'history', 'rules'];
+const VIEWS = ['today', 'calendar', 'trips', 'closet', 'add', 'laundry', 'history', 'rules'];
 const curView = () => VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
-function route() { const v = curView(); VIEWS.forEach(k => { $('v-' + k).hidden = k !== v; }); document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.dataset.v === v ? 'page' : 'false')); render(); }
+function route() { const v = curView(); VIEWS.forEach(k => { $('v-' + k).hidden = k !== v; }); document.querySelectorAll('nav a').forEach(a => a.setAttribute('aria-current', a.dataset.v === v ? 'page' : 'false')); render(); const on = document.querySelector('nav a[aria-current=page]'), bar = on && on.parentElement; if (bar) bar.scrollLeft = on.offsetLeft - 60; }
 function render() {
   const welcome = !S.setup;
   $('welcome').hidden = !welcome; document.querySelector('header').hidden = welcome; document.querySelector('nav').hidden = welcome; document.querySelector('main').hidden = welcome;
@@ -509,8 +539,10 @@ function render() {
   const v = curView();
   renderHeader();
   document.querySelector('header .ctl').hidden = v !== 'today'; document.querySelector('header .top .row').hidden = v !== 'today';
-  if (v !== 'today') { $('ttl').textContent = T('My closet'); $('dateline').textContent = fmt(today()); }
+  if (v !== 'today') { $('ttl').textContent = v === 'calendar' ? T('Calendar') : v === 'trips' ? T('Trips') : T('My closet'); $('dateline').textContent = fmt(today()); }
   if (v === 'today') { renderOutfit(); renderAlerts(); renderWx(); }
+  if (v === 'calendar') renderCalendar();
+  if (v === 'trips') renderTrips();
   if (v === 'closet') renderCloset();
   if (v === 'laundry') renderLaundry();
   if (v === 'history') renderHist();
@@ -556,7 +588,7 @@ function itemSheet(id) {
   const useBtns = roles.map(r => `<button data-use="${id}" data-slot="${r}">${esc(roles.length > 1 ? (r === 'base' ? T('Wear it today, buttoned') : T('Wear it today, open')) : T('Wear it today'))}</button>`).join('');
   const wearable = !['acc', 'school'].includes(x.r[0]);
   openSheet(nm(x), `<div class="det">${img(id)}<div><dl>${dl.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>${x.note ? `<p class="muted">${esc(txt(x, 'note'))}</p>` : ''}</div></div>
-    ${wearable ? `<div class="row" style="margin-top:16px">${s.basket || s.dirty ? `<button data-clean="${id}">${esc(T('It’s clean'))}</button>` : ''}${!s.basket && x.g ? `<button data-basket="${id}">${esc(T('To the laundry'))}</button>` : ''}${multi && !s.basket && s.wears ? `<button data-clean="${id}">${esc(T('Washed (reset)'))}</button>` : ''}<button data-skip="${id}" data-force="${s.unavail === today() ? 'off' : 'on'}">${esc(s.unavail === today() ? T('Available again') : T('Unavailable today'))}</button><button data-repair="${id}">${esc(rep ? T('It’s repaired') : T('Needs repair'))}</button>${!s.basket && !rep ? useBtns : ''}${EDITABLE(x) ? `<button data-edit="${id}">${esc(T('Edit'))}</button>` : ''}</div>` : ''}`);
+    ${wearable ? `<div class="row" style="margin-top:16px">${s.basket || s.dirty ? `<button data-clean="${id}">${esc(T('It’s clean'))}</button>` : ''}${!s.basket && x.g ? `<button data-basket="${id}">${esc(T('To the laundry'))}</button>` : ''}${multi && !s.basket && s.wears ? `<button data-clean="${id}">${esc(T('Washed (reset)'))}</button>` : ''}<button data-skip="${id}" data-force="${s.unavail === today() ? 'off' : 'on'}">${esc(s.unavail === today() ? T('Available again') : T('Unavailable today'))}</button><button data-repair="${id}">${esc(rep ? T('It’s repaired') : T('Needs repair'))}</button>${!s.basket && !rep ? useBtns : ''}${roles.length ? `<button data-planitem="${id}">${esc(T('Save it for a day'))}</button>` : ''}${EDITABLE(x) ? `<button data-edit="${id}">${esc(T('Edit'))}</button>` : ''}</div>` : ''}`);
 }
 
 // Auto / on / off sheet for the pieces the app adds on its own (special socks and thermal)
@@ -583,6 +615,186 @@ function pickSheet(slot) {
   const un = slot in d.pins ? `<div class="row" style="margin-bottom:12px"><button data-unpin="${slot}">${esc(T('Unpin and let the app choose'))}</button></div>` : '';
   openSheet(T('Choose: {0}', T(SLOT[slot])), `${un}<div class="pick">${noneBtn}${rec.map(r => btn(r)).join('')}</div>${other.length ? `<h3 class="sec" style="font-size:18px;margin-bottom:8px">${esc(T('You can also pick these by hand'))}</h3><div class="pick">${other.map(r => btn(r)).join('')}</div>` : ''}${no.length ? `<h3 class="sec" style="font-size:18px;margin-bottom:8px">${esc(T('Unavailable'))}</h3><div class="pick">${no.map(r => btn(r, true)).join('')}</div>` : ''}`);
 }
+
+// ---------- Calendar: save a piece or a whole outfit for a day ----------
+const CAL_DAYS = 28, TR = window.Trips;
+let pending = null; // piece waiting for you to choose its day
+function calDate() { const t = today(); if (!planDate || planDate <= t) planDate = Object.keys(S.days).sort().find(k => k > t && S.days[k].planned) || C.addDays(t, 1); return planDate; }
+const slotOf = x => ['layer', 'base', 'outer', 'bottom', 'shoes'].find(r => x.r.includes(r));
+function planPiece(date, id, slot) {
+  const d = day(date); if (d.trip) d.trip = null;
+  d.planned = true; d.done = false; d.pins = Object.assign({}, d.pins, { [slot]: id }); redo(d);
+  if (!outfitFor(date) && Object.keys(d.pins).length > 1) { d.pins = { [slot]: id }; redo(d); outfitFor(date); }
+  save();
+}
+function unplan(d) { d.planned = false; d.trip = null; d.pins = {}; d.rej = []; redo(d); }
+function renderCalendar() {
+  const t0 = today(), date = calDate(), d = day(date), wd = new Intl.DateTimeFormat(LOCALE[LANG], { weekday: 'short' }), mo = new Intl.DateTimeFormat(LOCALE[LANG], { month: 'short' });
+  const seg = (attr, cur, opts) => opts.map(([k, n]) => `<button data-${attr}="${k}" aria-pressed="${cur === k}">${esc(n)}</button>`).join('');
+  const heads = Array.from({ length: 7 }, (_, i) => `<span>${esc(wd.format(C.parse(C.addDays(t0, i))))}</span>`).join('');
+  const cells = Array.from({ length: CAL_DAYS }, (_, i) => {
+    const k = C.addDays(t0, i), s = S.days[k] || {}, p = C.parse(k), star = s.planned && s.lock && (Object.values(s.pins).filter(Boolean)[0] || s.lock.layer || s.lock.base);
+    return `<button class="cal${star ? ' has' : ''}" data-calday="${k}" aria-pressed="${k === date}" aria-label="${esc(fmt(k))}"><b>${p.getDate()}</b>${i === 0 || p.getDate() === 1 ? `<small>${esc(mo.format(p))}</small>` : ''}${star && BY[star] ? img(star) : ''}${s.trip ? '<i></i>' : ''}</button>`;
+  }).join('');
+  let h = `<p class="muted">${esc(T('Save a piece for a day and the app builds the best outfit around it. Until then it keeps those pieces ready, so nothing you need ends up dirty.'))}</p>`;
+  if (pending && BY[pending]) h += `<div class="al"><p>${esc(T('Choose the day for: {0}', nm(BY[pending])))}</p><button data-calcancel="1">${esc(T('Cancel'))}</button></div>`;
+  h += `<div class="calh">${heads}</div><div class="calg">${cells}</div><h3 class="cald">${esc(fmt(date))}</h3>`;
+  if (!d.planned) h += `<div class="empty"><h3>${esc(T('Nothing planned'))}</h3><p>${esc(T('Choose what you want to wear that day.'))}</p><div class="row"><button class="pri" data-calpick="1">${esc(T('Choose a piece'))}</button><button data-calauto="1">${esc(T('Let the app choose'))}</button></div></div>`;
+  else {
+    const w = wxFor(date), eff = effWeather(date), auto = d.weather === 'auto', hrs = (a, b, cur) => { let o = ''; for (let x = a; x <= b; x++) o += `<option value="${x}" ${x === cur ? 'selected' : ''}>${esc(hourName(x))}</option>`; return o; };
+    const o = outfitFor(date), trip = d.trip && S.trips[d.trip];
+    if (trip) h += `<div class="al"><p>${esc(T('This outfit comes from your trip: {0}.', tripName(trip)))}</p><button data-trip="${trip.id}">${esc(T('See the suitcase'))}</button></div>`;
+    else h += `<div class="calset"><div class="row">${seg('mode', d.mode, modesShown(d.mode).map(k => [k, modeName(k)]))}</div>
+      <div class="row"><select class="in hr" data-hr="from" aria-label="${esc(T('From'))}">${hrs(5, 23, d.from)}</select><select class="in hr" data-hr="to" aria-label="${esc(T('To'))}">${hrs(d.from + 1, 27, d.to)}</select>${seg('place', d.place, [['inside', T('Indoors')], ['both', T('Both')], ['outside', T('Outdoors')]])}</div>
+      <div class="row">${w ? seg('weather', auto ? 'auto' : '', [['auto', T('Auto · {0}° to {1}°', w.cold, w.peak)]]) : ''}${seg('weather', auto && w ? '' : eff, Object.entries(C.WEATHER).map(([k, m]) => [k, T(m.n)]))}<button data-dresst="1" aria-pressed="${!!d.dressUp}">${esc(T('Dress up'))}</button></div></div>`;
+    if (!o) h += `<div class="empty"><h3>${esc(T('No outfit fits all the rules'))}</h3><p>${esc(T('Try doing laundry, removing pins or changing the weather.'))}</p></div>`;
+    else {
+      const chosen = Object.values(d.pins).filter(Boolean), kept = Object.keys(C.reserve([{ date, o: Object.assign({}, o), chosen }], t0, S.items, S.th)).filter(id => BY[id]);
+      const why = C.explain(o, ctxFor(date)).concat([o.underWhy, o.sockWhy].filter(Boolean));
+      h += boardHTML(o, d.pins, d.mode) + `<ul class="why">${why.map(x => `<li>${esc(x)}</li>`).join('')}${kept.length ? `<li>${esc(T('Kept aside until then: {0}.', kept.map(id => nm(BY[id])).join(', ')))}</li>` : ''}</ul>`;
+    }
+    h += `<div class="bar"><button data-calpick="1">${esc(T('Choose a piece'))}</button><button id="shuffle">${esc(T('Shuffle'))}</button><button class="ghost" data-calclear="1">${esc(T('Remove plan'))}</button></div>`;
+  }
+  $('calBox').innerHTML = h;
+}
+const PICK_SECT = [['layer', 'Layer'], ['base', 'Base'], ['outer', 'Jacket'], ['bottom', 'Pants'], ['shoes', 'Shoes']];
+function calPick() {
+  const date = calDate();
+  openSheet(T('Choose a piece'), `<p class="muted">${esc(fmt(date))}</p>` + PICK_SECT.map(([r, n]) => { const xs = C.ITEMS.filter(x => x.r.includes(r) && !((S.items[x.id] || {}).repair ?? x.repair)); return xs.length ? `<h3 class="ps">${esc(T(n))}</h3><div class="pick">${xs.map(x => `<button data-calpiece="${x.id}" data-role="${r}">${img(x.id)}<span>${esc(nm(x))}<small>${esc((S.items[x.id] || {}).basket ? T('In the laundry') : x.r.includes('base') && x.r.includes('layer') ? (r === 'base' ? T('buttoned') : T('worn open')) : T(x.cat))}</small></span></button>`).join('')}</div>` : ''; }).join(''));
+}
+
+// ---------- Trips ----------
+let formOpen = null; // trip whose details panel you opened
+let tripId = null, building = false, confirmTrip = false;
+const tripName = t => t.name || T(TR.TYPES[t.type].n);
+const tripPieces = t => { const p = TR.packing(t, t.plan); return p.wear.concat(p.pack.map(x => x.id)).concat(C.ITEMS.filter(x => ['acc', 'socks', 'scarf'].includes(x.r[0])).map(x => x.id)); };
+function newTrip() { const id = 't' + Date.now().toString(36); S.trips[id] = { id, name: '', type: 'city', start: C.addDays(today(), 7), days: 5, outfits: 5, climate: 'mild', bag: 'carry', wash: false, extras: [], must: [], ban: [], rej: [], packed: {}, custom: [], shuf: 0, plan: null }; tripId = id; return S.trips[id]; }
+const curTrip = () => (tripId && S.trips[tripId]) || (tripId = Object.values(S.trips).sort((a, b) => b.id < a.id ? -1 : 1).map(t => t.id)[0], S.trips[tripId]);
+const ESS = { all: ['Pajamas', 'Toiletries', 'Charger and headphones', 'ID, cards and documents'], beach: ['Swimsuit', 'Shorts', 'Sandals', 'Sunscreen', 'Sunglasses', 'Beach towel'], snow: ['Gloves', 'Beanie', 'Thick socks', 'Waterproof boots', 'Lip balm and sunscreen'], nature: ['Rain jacket', 'Insect repellent', 'Reusable bottle', 'Small first-aid kit', 'Flashlight'], roadtrip: ['Car charger', 'Snacks and water', 'Travel pillow'], city: ['Day bag', 'Power bank', 'Umbrella'], formal: ['Lint roller', 'Perfume'], swim: ['Swimsuit', 'Sandals', 'Beach towel'], hike: ['Reusable bottle', 'Sunscreen', 'Insect repellent'] };
+function essentials(t) { return [...new Set([...ESS.all, ...(ESS[t.type] || []), ...t.extras.flatMap(x => ESS[x] || []), ...(t.rain ? ['Umbrella'] : [])])]; }
+const KIND = { evening: 'Evening', dinner: 'Nice dinner', night: 'Night out', hike: 'Hike' };
+
+function syncTrip(t, on) {
+  for (const k in S.days) if (S.days[k].trip === t.id) unplan(S.days[k]);
+  t.cal = !!on; let skipped = 0;
+  if (on && t.plan) for (let i = 0; i < t.days; i++) {
+    const date = C.addDays(t.start, i), o = t.plan.outfits.find(x => x.days.includes(i)); if (!o || date < today()) continue;
+    const d = day(date); if (d.planned) { skipped++; continue; }
+    Object.assign(d, { planned: true, trip: t.id, mode: 'hangout', place: 'both', weather: t.climate, dressUp: false, pins: {}, rej: [], done: LOG.some(e => e.date === date) });
+    d.lock = { base: o.base, layer: o.layer, outer: o.outer, bottom: o.bottom, shoes: o.shoes, socks: o.socks, sig: o.sig }; d.cur = null;
+  }
+  return skipped;
+}
+function buildTrip(t, keep) {
+  building = true; render();
+  setTimeout(() => {
+    let p = null; try { p = TR.planTrip(t, S.items, S.th, keep); } catch (e) { console.error(e); }
+    building = false;
+    if (p) { t.plan = p; t.stale = false; formOpen = null; if (t.cal) syncTrip(t, true); save(); } else toast(T('There aren’t enough clothes for this trip. Add more pieces or change the weather.'));
+    render();
+  }, 40);
+}
+async function tripWeather(t) {
+  const q = (t.place || '').trim(); if (!q) { toast(T('Write the destination first.')); return; }
+  try {
+    const g = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=${LANG}`)).json(), c = g.results && g.results[0];
+    if (!c) { toast(T('Couldn’t find that place. Pick the weather by hand.')); return; }
+    let a = t.start, b = C.addDays(t.start, t.days - 1), host = 'api.open-meteo.com/v1/forecast', past = false;
+    if (C.diffDays(b, today()) > 14) { // too far for a forecast: use the same dates last year
+      const back = s => { const d = C.parse(s); do d.setFullYear(d.getFullYear() - 1); while (C.diffDays(C.ymd(d), today()) > -t.days - 7); return C.ymd(d); }; a = back(t.start); b = C.addDays(a, t.days - 1); host = 'archive-api.open-meteo.com/v1/archive'; past = true;
+    }
+    const r = await fetch(`https://${host}?latitude=${c.latitude}&longitude=${c.longitude}&start_date=${a}&end_date=${b}&daily=apparent_temperature_max,apparent_temperature_min,precipitation_sum&timezone=auto`); if (!r.ok) throw 0;
+    const j = (await r.json()).daily, av = v => { const x = v.filter(n => n != null); return x.reduce((p, n) => p + n, 0) / x.length; };
+    const hi = av(j.apparent_temperature_max), lo = av(j.apparent_temperature_min); if (!isFinite(hi) || !isFinite(lo)) throw 0;
+    Object.assign(t, { hi: Math.round(hi), lo: Math.round(lo), rain: j.precipitation_sum.filter(n => n >= 2).length * 2 >= t.days, climate: TR.climateOf(lo, hi), wxPlace: [c.name, c.country].filter(Boolean).join(', '), wxPast: past });
+    if (t.plan) t.stale = true; save(); render();
+  } catch (e) { toast(T('Couldn’t get the weather here. Pick it by hand.')); }
+}
+function renderTrips() {
+  const t = curTrip(), all = Object.values(S.trips).sort((a, b) => a.start < b.start ? -1 : 1);
+  if (!t) { $('tripBox').innerHTML = `<div class="empty"><h3>${esc(T('Plan your suitcase'))}</h3><p>${esc(T('Tell the app where you’re going and for how long. It builds the outfits, reuses pieces to save space and gives you the packing list.'))}</p><button class="pri" data-tripnew="1">${esc(T('New trip'))}</button></div>`; return; }
+  const seg = (k, opts) => `<div class="row">${opts.map(([v, n]) => `<button data-tk="${k}" data-tv="${v}" aria-pressed="${String(t[k]) === String(v)}">${esc(n)}</button>`).join('')}</div>`;
+  const step = (k, n) => `<div><span class="lb">${esc(T(n))}</span><span class="step"><button data-tn="${k}" data-d="-1" aria-label="${esc(T('Fewer'))}">−</button><b>${t[k]}</b><button data-tn="${k}" data-d="1" aria-label="${esc(T('More'))}">+</button></span></div>`;
+  const f = `<div class="fg two"><div><label for="trName">${esc(T('Trip name'))}</label><input class="in" id="trName" data-ti="name" maxlength="40" value="${esc(t.name)}" placeholder="${esc(T(TR.TYPES[t.type].n))}"></div><div><label for="trStart">${esc(T('First day'))}</label><input class="in" id="trStart" type="date" data-ti="start" value="${esc(t.start)}"></div></div>
+    <div class="fg"><span class="lb">${esc(T('Kind of trip'))}</span>${seg('type', Object.entries(TR.TYPES).map(([k, v]) => [k, T(v.n)]))}</div>
+    <div class="fg two">${step('days', 'Days')}${step('outfits', 'Outfits')}</div>
+    <p class="muted small">${esc(t.outfits > t.days ? T('{0} extra outfits for evenings or changes.', t.outfits - t.days) : t.outfits < t.days ? T('Some outfits repeat on another day.') : T('One outfit per day.'))}</p>
+    <div class="fg"><label for="trPlace">${esc(T('Destination'))} <small class="muted">(${esc(T('optional'))})</small></label><div class="row"><input class="in" id="trPlace" data-ti="place" style="flex:1 1 180px" value="${esc(t.place || '')}" placeholder="${esc(T('e.g. Cancún'))}"><button data-twx="1">${esc(T('Check the weather'))}</button></div>${t.wxPlace ? `<p class="muted small">${esc(T(t.wxPast ? '{0}: {1}° to {2}° on those dates last year.' : '{0}: {1}° to {2}° in the forecast.', t.wxPlace, t.lo, t.hi))}</p>` : ''}</div>
+    <div class="fg"><span class="lb">${esc(T('Weather'))}</span>${seg('climate', Object.entries(C.WEATHER).map(([k, m]) => [k, T(m.n)]))}</div>
+    <div class="fg"><span class="lb">${esc(T('Special plans'))}</span><div class="row">${Object.entries(TR.EXTRAS).map(([k, n]) => `<button data-tx="${k}" aria-pressed="${t.extras.includes(k)}">${esc(T(n))}</button>`).join('')}</div></div>
+    <div class="fg"><span class="lb">${esc(T('Luggage'))}</span>${seg('bag', Object.entries(TR.BAGS).map(([k, b]) => [k, T(b.n)]))}</div>
+    <div class="fg"><label class="ck"><input type="checkbox" data-tc="wash" ${t.wash ? 'checked' : ''}> ${esc(T('I can do laundry during the trip'))}</label></div>
+    <div class="fg"><span class="lb">${esc(T('Must bring'))} <small class="muted">(${esc(T('optional'))})</small></span><div class="accs" style="margin:0">${t.must.filter(id => BY[id]).map(id => `<button class="acc" data-tmust="${id}" aria-label="${esc(T('Remove'))}">${img(id)}${esc(nm(BY[id]))} ×</button>`).join('')}<button data-tmustadd="1">${esc(T('Add'))}</button></div></div>
+    <div class="bar"><button class="pri" data-tbuild="1" ${building ? 'disabled' : ''}>${esc(building ? T('Building your suitcase…') : t.plan ? T('Build again') : T('Build my suitcase'))}</button></div>`;
+  let h = `<div class="row trs">${all.map(x => `<button data-trip="${x.id}" aria-pressed="${x === t}">${esc(tripName(x))}</button>`).join('')}<button data-tripnew="1">+ ${esc(T('New trip'))}</button></div>
+    <details class="tform" ${!t.plan || t.stale || formOpen === t.id ? 'open' : ''}><summary>${esc(T('Trip details'))} <span class="muted">${esc([T('{0} days', t.days), T('{0} outfits', t.outfits), T(C.WEATHER[t.climate].n), T(TR.BAGS[t.bag].n)].join(' · '))}</span></summary>${f}</details>`;
+  if (t.plan && t.stale && !building) h += `<div class="al w"><p>${esc(T('You changed the details. Tap "Build again" to update the suitcase.'))}</p></div>`;
+  if (t.plan) {
+    const p = TR.packing(t, t.plan), pct = Math.min(100, p.liters / p.bag.l * 100), od = t.plan.outfits;
+    const dl = o => o.days.map(d => T('Day {0}', d + 1)).join(', ') + (KIND[o.kind] ? ' · ' + T(KIND[o.kind]) : ''), when = o => dayName(C.addDays(t.start, o.days[0]));
+    const ck = (key, label, extra = '', im = '', act = '') => `<div class="li${t.packed[key] ? ' ok' : ''}"><label><input type="checkbox" data-tp="${esc(key)}" ${t.packed[key] ? 'checked' : ''}>${im}<span class="grow">${esc(label)}${extra ? `<br><small class="muted">${esc(extra)}</small>` : ''}</span></label>${act}</div>`;
+    const pieces = new Set(od.flatMap(o => ['base', 'layer', 'outer', 'bottom', 'shoes'].map(k => o[k])).filter(Boolean)).size;
+    const wash = p.wear.concat(p.pack.map(x => x.id)).filter(id => { const s = S.items[id] || {}; return s.basket || (C.isMulti(BY[id]) && (s.wears || 0) >= C.thOf(BY[id], { th: S.th })); });
+    const tips = [];
+    if (t.type === 'beach' && !C.ITEMS.some(x => x.r.includes('bottom') && /short|bermuda/i.test(x.n))) tips.push(T('Your closet has no shorts yet. A light pair would be worth it for this trip.'));
+    if (t.type === 'snow') tips.push(T('Leather and suede suffer in deep snow: bring or rent waterproof boots for being out in it.'));
+    if (p.repeat.length) tips.push(T('You’ll need to wash these once during the trip: {0}.', p.repeat.map(id => nm(BY[id])).join(', ')));
+    if (p.liters > p.bag.l) tips.push(T('It doesn’t fit comfortably. Try fewer outfits, a bigger bag or wearing the bulky pieces.'));
+    h += `<div class="tsum"><div><b class="big">${esc(T('{0} outfits', od.length))}</b><span class="muted">${esc(T('with {0} pieces', pieces))}</span></div><div class="grow"><div class="meter${p.liters > p.bag.l ? ' full' : ''}"><i style="width:${pct}%"></i></div><small class="muted">${esc(T('About {0} of {1} L of your bag ({2})', p.liters, p.bag.l, T(p.bag.n)))}</small></div></div>
+      ${tips.map(x => `<div class="al"><p>${esc(x)}</p></div>`).join('')}
+      ${wash.length ? `<div class="al w"><p>${esc(T('Wash before packing: {0}.', wash.map(id => nm(BY[id])).join(', ')))}</p></div>` : ''}
+      <div class="sec"><h3>${esc(T('Outfits'))}</h3><div class="tgrid">${od.map((o, i) => `<div class="ent"><div class="hd"><b>${esc(dl(o))}</b><span class="muted">${esc(i ? when(o) : T('you travel in this'))}</span></div><div class="thumbs">${['outer', 'layer', 'base', 'bottom', 'shoes'].map(k => o[k]).filter(id => id && BY[id]).map(id => img(id)).join('')}</div><div class="nm">${['outer', 'layer', 'base', 'bottom', 'shoes', 'under', 'scarf'].map(k => o[k]).filter(id => id && BY[id]).concat(o.socks && BY[o.socks] && BY[o.socks].g === 'sock' ? [o.socks] : []).map(id => esc(nm(BY[id]))).join(' · ')}</div><div class="row"><button data-tshuf="${i}">${esc(T('Shuffle'))}</button></div></div>`).join('')}</div>
+      <div class="bar"><button data-tcal="1" aria-pressed="${!!t.cal}">${esc(t.cal ? T('In your calendar ✓') : T('Put them in my calendar'))}</button><button data-tshufall="1">${esc(T('Shuffle everything'))}</button></div></div>
+      <div class="sec"><h3>${esc(T('Wear on day 1'))}</h3><p class="muted">${esc(T('This goes on you, so it takes no space. The shoes and jacket stay with you the whole trip.'))}</p><div class="accs">${p.wear.map(id => `<span class="acc">${img(id)}${esc(nm(BY[id]))}</span>`).join('')}</div></div>
+      <div class="sec"><h3>${esc(T('In the suitcase'))}</h3><div class="list">${p.pack.map(x => ck(x.id, nm(BY[x.id]) + (x.n > 1 ? ' ×' + x.n : ''), x.uses.length ? [...new Set(x.uses.flatMap(i => od[i].days))].sort((a, b) => a - b).map(d => T('Day {0}', d + 1)).join(', ') : T('You asked to bring it'), img(x.id), `<button data-tban="${x.id}">${esc(T('Don’t bring'))}</button>`)).join('')}</div>
+      ${t.ban.length ? `<p class="muted">${esc(T('Left out:'))} ${t.ban.filter(id => BY[id]).map(id => `<button class="acc" data-tunban="${id}">${esc(nm(BY[id]))} ×</button>`).join(' ')}</p>` : ''}</div>
+      <div class="sec"><h3>${esc(T('Basics'))}</h3><div class="list">${ck('b:under', T('Underwear') + ' ×' + p.under)}${ck('b:socks', T('Everyday socks') + ' ×' + p.under)}${essentials(t).map(n => ck('b:' + n, T(n))).join('')}${t.custom.map((n, i) => ck('c:' + n, n, '', '', `<button data-tcdel="${i}">${esc(T('Remove'))}</button>`)).join('')}</div>
+      <div class="row" style="margin-top:10px"><input class="in" id="trItem" style="flex:1 1 180px" maxlength="60" aria-label="${esc(T('Something else'))}" placeholder="${esc(T('Something else'))}"><button data-tcadd="1">${esc(T('Add'))}</button></div></div>`;
+  }
+  h += `<div class="bar"><button class="ghost" data-tdel="1">${esc(confirmTrip ? T('Tap again to delete') : T('Delete trip'))}</button></div>`;
+  $('tripBox').innerHTML = h;
+}
+document.addEventListener('click', ev => { const m = ev.target.closest('.tform summary'); if (m) formOpen = m.parentElement.open ? null : tripId; });
+const tset = t => { if (t.plan) t.stale = true; save(); render(); };
+document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.ti, t = k && curTrip(); if (!t || k === 'start') return; t[k] = ev.target.value; save(); });
+document.addEventListener('change', ev => {
+  const D = ev.target.dataset || {}, t = (D.ti || D.tc || D.tp) && curTrip(); if (!t) return;
+  if (D.ti === 'start' && ev.target.value) { const c = t.cal; if (c) syncTrip(t, false); t.start = ev.target.value; if (c) syncTrip(t, true); save(); render(); }
+  if (D.tc) { t[D.tc] = ev.target.checked; tset(t); }
+  if (D.tp) { if (ev.target.checked) t.packed[D.tp] = 1; else delete t.packed[D.tp]; ev.target.closest('.li').classList.toggle('ok', ev.target.checked); save(); }
+});
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b) return; const D = b.dataset;
+  // Calendar
+  if (D.calday) { if (D.calday === today()) { view = 'today'; location.hash = 'today'; render(); return; } planDate = D.calday; if (pending) { const id = pending; pending = null; planPiece(planDate, id, slotOf(BY[id])); } if (curView() !== 'calendar') location.hash = 'calendar'; render(); return; }
+  if (D.calcancel) { pending = null; render(); return; }
+  if (D.planitem) { pending = D.planitem; closeSheet(); location.hash = 'calendar'; render(); return; }
+  if (D.calpick) { calPick(); return; }
+  if (D.calpiece) { planPiece(calDate(), D.calpiece, D.role); closeSheet(); render(); return; }
+  if (D.calauto) { const d = day(calDate()); d.planned = true; redo(d); outfitFor(calDate()); save(); render(); return; }
+  if (D.calclear) { unplan(day(calDate())); save(); render(); return; }
+  if (D.dresst) { const d = day(curDate()); d.dressUp = !d.dressUp; redo(d); save(); render(); return; }
+  // Trips
+  if (D.tripnew) { newTrip(); save(); render(); return; }
+  if (D.trip) { tripId = D.trip; confirmTrip = false; if (curView() !== 'trips') location.hash = 'trips'; render(); return; }
+  const t = curView() === 'trips' && curTrip(); if (!t) return;
+  if (D.tk) { t[D.tk] = D.tv; if (D.tk === 'type') { t.climate = TR.TYPES[D.tv].climate; } if (D.tk === 'type' || D.tk === 'climate') { t.hi = t.lo = null; t.wxPlace = null; t.rain = false; } tset(t); return; }
+  if (D.tn) { const was = t.days; t[D.tn] = Math.max(1, Math.min(D.tn === 'days' ? 30 : 30, t[D.tn] + +D.d)); if (D.tn === 'days' && t.outfits === was) t.outfits = t.days; tset(t); return; }
+  if (D.tx) { t.extras = t.extras.includes(D.tx) ? t.extras.filter(x => x !== D.tx) : t.extras.concat(D.tx); tset(t); return; }
+  if (D.twx) { tripWeather(t); return; }
+  if (D.tbuild) { t.rej = []; if (t.plan && !t.stale) t.shuf++; buildTrip(t); return; }
+  if (D.tshufall) { t.shuf++; buildTrip(t); return; }
+  if (D.tshuf) { const i = +D.tshuf; t.rej.push(t.plan.outfits[i].sig); t.shuf++; buildTrip(t, t.plan.outfits.map((o, k) => k === i ? null : o)); return; }
+  if (D.tban) { t.ban.push(D.tban); t.must = t.must.filter(x => x !== D.tban); buildTrip(t); return; }
+  if (D.tunban) { t.ban = t.ban.filter(x => x !== D.tunban); buildTrip(t); return; }
+  if (D.tmustadd) { openSheet(T('Must bring'), PICK_SECT.map(([r, n]) => { const xs = C.ITEMS.filter(x => slotOf(x) === r && !t.must.includes(x.id) && !((S.items[x.id] || {}).repair ?? x.repair)); return xs.length ? `<h3 class="ps">${esc(T(n))}</h3><div class="pick">${xs.map(x => `<button data-tmustpick="${x.id}">${img(x.id)}<span>${esc(nm(x))}</span></button>`).join('')}</div>` : ''; }).join('')); return; }
+  if (D.tmustpick) { t.must.push(D.tmustpick); t.ban = t.ban.filter(x => x !== D.tmustpick); closeSheet(); tset(t); return; }
+  if (D.tmust) { t.must = t.must.filter(x => x !== D.tmust); tset(t); return; }
+  if (D.tcal) { const n = syncTrip(t, !t.cal); save(); render(); if (t.cal) toast(n ? T('Added. {0} days already had a plan, so they stayed as they were.', n) : T('Added to your calendar. The app keeps those clothes ready.')); return; }
+  if (D.tcadd) { const v = $('trItem').value.trim(); if (v && !t.custom.includes(v)) { t.custom.push(v); save(); render(); } return; }
+  if (D.tcdel) { t.custom.splice(+D.tcdel, 1); save(); render(); return; }
+  if (D.tdel) { if (!confirmTrip) { confirmTrip = true; render(); return; } syncTrip(t, false); delete S.trips[t.id]; tripId = null; confirmTrip = false; save(); render(); return; }
+});
 
 // ---------- Wardrobe editor (Add tab) ----------
 // Each category fills in the technical fields so you only answer simple questions
@@ -736,7 +948,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const t = ev.target;
   if (t.id === 'lang') { setLang(t.value); return; }
-  if (t.id === 'tFrom' || t.id === 'tTo') { const d = day(curDate()); d[t.id === 'tFrom' ? 'from' : 'to'] = +t.value; if (d.to <= d.from) d.to = Math.min(27, d.from + 1); regen(d); save(); render(); return; }
+  if (t.id === 'tFrom' || t.id === 'tTo' || t.dataset.hr) { const d = day(curDate()); d[t.id === 'tFrom' || t.dataset.hr === 'from' ? 'from' : 'to'] = +t.value; if (d.to <= d.from) d.to = Math.min(27, d.from + 1); redo(d); save(); render(); return; }
   const D = t.dataset;
   if (D.sel) { t.checked ? sel.add(D.sel) : sel.delete(D.sel); $('washSel').disabled = !sel.size; return; }
   if (!F) return;
@@ -752,6 +964,7 @@ document.addEventListener('change', ev => {
 
 // ---------- Actions ----------
 function regen(d) { d.cur = null; }
+function redo(d) { d.cur = null; d.lock = null; } // you changed something about that day
 function wear() {
   const date = today(), d = day(date), o = outfitFor(date);
   if (!o) return;
@@ -810,30 +1023,30 @@ document.addEventListener('click', ev => {
   if (D.startLoc) { navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { S.loc = { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), name: 'your location' }; saveLocal(); render(); }, () => toast(T('Couldn’t read your location here.'))) : toast(T('Your browser doesn’t share location.')); return; }
   // Outfit
   if (b.id === 'dToday' || b.id === 'dTomorrow') { view = b.id === 'dToday' ? 'today' : 'tomorrow'; if (location.hash && location.hash !== '#today') location.hash = 'today'; render(); return; }
-  if (D.mode) { d.mode = D.mode; planDefaults(d); if (C.MODES[D.mode].dressUp) d.dressUp = true; regen(d); save(); render(); return; }
-  if (D.place) { d.place = D.place; regen(d); save(); render(); return; }
-  if (D.weather) { d.weather = D.weather; regen(d); save(); render(); return; }
-  if (b.id === 'tDress' || D.dress) { d.dressUp = D.dress ? true : !d.dressUp; regen(d); save(); render(); return; }
+  if (D.mode) { d.mode = D.mode; planDefaults(d); if (C.MODES[D.mode].dressUp) d.dressUp = true; redo(d); save(); render(); return; }
+  if (D.place) { d.place = D.place; redo(d); save(); render(); return; }
+  if (D.weather) { d.weather = D.weather; redo(d); save(); render(); return; }
+  if (b.id === 'tDress' || D.dress) { d.dressUp = D.dress ? true : !d.dressUp; redo(d); save(); render(); return; }
   if (D.socks) { d.sockPref = pref(D.socks); save(); closeSheet(); render(); return; }
-  if (D.under) { d.underPref = pref(D.under); regen(d); save(); closeSheet(); render(); return; }
+  if (D.under) { d.underPref = pref(D.under); redo(d); save(); closeSheet(); render(); return; }
   if (b.id === 'wear') { wear(); return; }
-  if (b.id === 'shuffle') { if (d.cur) d.rej.push(d.cur.sig); d.shuf++; regen(d); save(); render(); return; }
-  if (b.id === 'clearPins' || D.reset) { d.pins = {}; d.rej = []; regen(d); save(); render(); return; }
-  if (D.again) { d.done = false; d.shuf++; regen(d); save(); render(); return; }
+  if (b.id === 'shuffle') { if (d.cur) d.rej.push(d.cur.sig); d.shuf++; redo(d); save(); render(); return; }
+  if (b.id === 'clearPins' || D.reset) { d.pins = {}; d.rej = []; redo(d); save(); render(); return; }
+  if (D.again) { d.done = false; d.shuf++; redo(d); save(); render(); return; }
   if (D.go) { if (D.go === 'add') { F = newForm(); editId = null; } location.hash = D.go; return; }
   if (D.pick) { pickSheet(D.pick); return; }
-  if (D.pin !== undefined && D.slot) { d.pins[D.slot] = D.pin || null; regen(d); save(); closeSheet(); if (location.hash && location.hash !== '#today') location.hash = 'today'; render(); return; }
-  if (D.unpin) { delete d.pins[D.unpin]; regen(d); save(); closeSheet(); render(); return; }
-  if (D.use) { view = 'today'; const t = day(today()); t.pins[D.slot] = D.use; t.done = false; regen(t); save(); closeSheet(); location.hash = 'today'; render(); return; }
+  if (D.pin !== undefined && D.slot) { d.pins[D.slot] = D.pin || null; redo(d); if (curView() === 'calendar') { d.planned = true; save(); closeSheet(); render(); return; } save(); closeSheet(); if (location.hash && location.hash !== '#today') location.hash = 'today'; render(); return; }
+  if (D.unpin) { delete d.pins[D.unpin]; redo(d); save(); closeSheet(); render(); return; }
+  if (D.use) { view = 'today'; const t = day(today()); t.pins[D.slot] = D.use; t.done = false; redo(t); save(); closeSheet(); location.hash = 'today'; render(); return; }
   if (D.skip) {
     const id = D.skip, s = it(id), on = D.force ? D.force === 'on' : true;
     const was = s.unavail; s.unavail = on ? (D.force ? today() : date) : null;
     for (const k in d.pins) if (d.pins[k] === id) delete d.pins[k];
-    regen(day(today())); regen(d); save(); closeSheet(); render();
-    if (on) toast(T(s.unavail === today() ? '{0}: unavailable today. Found an alternative.' : '{0}: unavailable tomorrow. Found an alternative.', nm(BY[id])), T('Undo'), () => { s.unavail = was; regen(d); save(); render(); });
+    regen(day(today())); redo(d); save(); closeSheet(); render();
+    if (on) toast(T(s.unavail === today() ? '{0}: unavailable today. Found an alternative.' : '{0}: unavailable tomorrow. Found an alternative.', nm(BY[id])), T('Undo'), () => { s.unavail = was; redo(d); save(); render(); });
     return;
   }
-  if (D.avail) { for (const x of C.ITEMS) { const s = S.items[x.id]; if (s && s.unavail === date) s.unavail = null; } regen(d); save(); render(); return; }
+  if (D.avail) { for (const x of C.ITEMS) { const s = S.items[x.id]; if (s && s.unavail === date) s.unavail = null; } redo(d); save(); render(); return; }
   // Closet and laundry
   if (D.basket) { const s = it(D.basket); s.basket = true; for (const k in S.days) if (k >= today()) regen(S.days[k]); save(); closeSheet(); render(); toast(T('{0} is in the laundry.', nm(BY[D.basket]))); return; }
   if (D.snooze) { const s = it(D.snooze); s.snooze = (s.snooze || 0) + 2; save(); render(); return; }

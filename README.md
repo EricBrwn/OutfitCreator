@@ -40,6 +40,8 @@ Not feeling it? Tap **Shuffle**. Want a specific piece? Tap **Swap** and the app
 | 🧺 **Laundry** | It depends on how you wore it. Tees and buttoned shirts: one wear, then into the laundry. The same shirt open over a tee counts wears like an overshirt (3 by default). Pants, hoodies and sweaters count their wears and tell you when they're due for a wash. Own several identical pieces? They go to the basket one by one. |
 | 🧥 **Thermal base layer** | It can't come off during the day, so it only shows up when the whole day stays cold, or as a layered look (long sleeves under a short-sleeve tee) on a day that stays cool. |
 | 🧥 **Didn't wear it** | The app may suggest a jacket just in case. If you didn't end up putting it on (a short car ride, say), tap **Didn't wear it** after logging and that day won't count toward its wash. Works for the jacket, the layer and the scarf, for today's and yesterday's outfits. |
+| 📅 **Calendar** | Save a piece for a day and the app builds the best outfit around it. Until then it won't suggest that piece, and it keeps the rest of the combo from ending up dirty. |
+| 🧳 **Trips** | Beach, snow, city, road trip, nature or dressy: it builds the outfits, reuses pieces to save space and gives you a packing list. |
 | 🔁 **Rotation** | Never the same pants two days in a row. An exact combination doesn't repeat within 7 days. |
 | 🎨 **Color** | One bold color, at most one plaid, and contrast between top and bottom. |
 | ✨ **Dress up** | The nicest pieces only come out when you ask for them, or on dates and events, so they stay special. |
@@ -104,6 +106,24 @@ Your data (laundry, history, favorites and the clothes you add) is **not in this
 
 The app saves everything to a private Gist called "OutfitCreator data": your data in `outfits.json` and the photos you add in `photos.json`. The token stays on your device only.
 
+## 📅 Plan ahead
+
+In the **Calendar** tab, tap a day and choose a piece. The app builds the outfit around it and locks it. During the days before:
+
+- The piece you chose isn't suggested.
+- The other pieces are kept aside only when needed: a tee that would end up in the laundry, pants with one wear left, or the same pants the day before.
+- If something in the plan is in the laundry, the app reminds you to wash it in time.
+
+## 🧳 Plan a trip
+
+In the **Trips** tab, choose the kind of trip, days, outfits, weather and luggage. You can type the destination to use its real forecast (or the same dates last year if it's far away).
+
+- **Day 1 is what you travel in**, so the jacket and the bulkiest shoes go on you and take no space.
+- The rest reuses layers and pants without repeating a combination, and a second pair of shoes only goes in if it's worth the room.
+- You can force a piece to come, leave one out, or shuffle a single outfit.
+- The packing list has checkboxes, basics for that kind of trip and your own items.
+- **Put them in my calendar** keeps those clothes ready for the trip.
+
 ## 👕 Add or change clothes
 
 Everything happens in the app, right from your phone. No code needed.
@@ -151,6 +171,7 @@ All texts live in `i18n.js`: each English sentence with its Spanish, French and 
 ```
 ├── index.html      UI and styles
 ├── engine.js       Engine: wardrobe, rules, color and weather (no DOM, testable with Node)
+├── trips.js        Trip planner: outfits and suitcase (no DOM, testable with Node)
 ├── app.js          State, laundry, history, weather, sync, welcome screen and the clothes editor
 ├── i18n.js         Translations (Spanish, French, German)
 ├── sw.js           Service worker: offline mode

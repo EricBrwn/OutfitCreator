@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2a1f18"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="OutfitCreator">
 <title>OutfitCreator</title>
-<meta name="claude:search" content="A personal closet app that builds the day’s outfit every morning from photos of your own clothes. It follows laundry rules, pants rotation and color pairing, adapts to the weather, lets you add clothes with a photo from your phone, shuffle, pin pieces, mark items unavailable, track the laundry basket and keep a history of favorite outfits. Similar to a digital wardrobe or personal stylist.">
+<meta name="claude:search" content="A personal closet app that builds the day’s outfit every morning from photos of your own clothes. It follows laundry rules, pants rotation and color pairing, adapts to the weather, lets you add clothes with a photo from your phone, save pieces for a day in a calendar, plan a trip suitcase, shuffle, pin pieces, mark items unavailable, track the laundry basket and keep a history of favorite outfits. Similar to a digital wardrobe or personal stylist.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -71,7 +71,7 @@ nav .sync{margin-left:auto;align-self:center;font-size:13px;color:var(--mute);fl
   </div>
 </header>
 <nav><div class="wrap">
-  <a href="#today" data-v="today" data-t="Outfit">Outfit</a><a href="#closet" data-v="closet" data-t="Closet">Closet</a><a href="#add" data-v="add" data-t="Add">Add</a><a href="#laundry" data-v="laundry" data-t="Laundry">Laundry</a><a href="#history" data-v="history" data-t="History">History</a><a href="#rules" data-v="rules" data-t="Rules">Rules</a>
+  <a href="#today" data-v="today" data-t="Outfit">Outfit</a><a href="#calendar" data-v="calendar" data-t="Calendar">Calendar</a><a href="#trips" data-v="trips" data-t="Trips">Trips</a><a href="#closet" data-v="closet" data-t="Closet">Closet</a><a href="#add" data-v="add" data-t="Add">Add</a><a href="#laundry" data-v="laundry" data-t="Laundry">Laundry</a><a href="#history" data-v="history" data-t="History">History</a><a href="#rules" data-v="rules" data-t="Rules">Rules</a>
   <span class="sync" id="sync">Loading…</span>
 </div></nav>
 
@@ -170,6 +170,36 @@ h2{font-size:clamp(26px,3.5vw,34px);margin-bottom:6px}
 .stats{display:flex;flex-wrap:wrap;gap:12px 32px;margin:14px 0 18px}
 .stats div span{display:block;color:var(--mute);font-size:14px}
 </style>
+<style>
+.calh,.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.calh{font-size:13px;color:var(--mute);text-align:center;margin:16px 0 6px}
+.cal{position:relative;aspect-ratio:3/4;min-height:0;padding:0;border-radius:12px;overflow:hidden;font-weight:500}
+.cal b{position:absolute;top:4px;left:7px;z-index:1;font-size:15px}
+.cal small{position:absolute;bottom:4px;left:7px;font-size:12px;z-index:1}
+.cal img{width:100%;height:100%;object-fit:cover}
+.cal.has b{background:var(--bg);color:var(--ink);border-radius:999px;min-width:24px;padding:0 5px;left:3px;top:3px;line-height:24px}
+.cal.has small{display:none}
+.cal[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:1px}
+.cal i{position:absolute;right:5px;bottom:5px;width:10px;height:10px;border-radius:50%;background:var(--acc);border:2px solid var(--bg)}
+.cald{font-size:24px;margin:24px 0 12px}
+.calset{display:grid;gap:10px;margin-bottom:18px}
+.in.hr{width:auto;min-height:44px}
+.ps{font-size:18px;margin:16px 0 8px}
+.trs{margin-bottom:14px}
+.tform{border:1px solid var(--line);border-radius:16px;padding:0 16px;margin-bottom:16px;background:var(--card)}
+.tform summary{padding:14px 0;cursor:pointer;font-weight:600}.tform summary span{font-weight:400}
+.tform .bar{margin-bottom:18px}
+.tform .lb{display:block;margin-bottom:6px;font-weight:600}
+.tsum{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;margin:20px 0 14px}
+.tsum .big{display:block;font-size:36px}.tsum .grow{flex:1 1 220px}.tsum .meter{height:12px;border-radius:6px;margin-bottom:6px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+#tripBox .al{margin-bottom:8px}
+#tripBox .li label{display:flex;align-items:center;gap:12px;flex:1;min-height:44px;cursor:pointer}
+#tripBox .li{padding-left:12px}#tripBox .li.ok .grow{opacity:.5;text-decoration:line-through}
+</style>
+<section id="v-calendar" hidden><div id="calBox"></div></section>
+<section id="v-trips" hidden><div id="tripBox"></div></section>
+
 <section id="v-closet" hidden>
   <div class="row" style="justify-content:space-between"><h2 data-t="Your closet">Your closet</h2><button class="pri" id="addNew" data-t="Add a piece">Add a piece</button></div>
   <p class="muted" id="closetSub"></p>
@@ -245,6 +275,8 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
     <li data-t="Pants, hoodies and sweaters count their wears and warn you when they reach the limits below. You can say &quot;2 more wears&quot;.">Pants, hoodies and sweaters count their wears and warn you when they reach the limits below. You can say "2 more wears".</li>
     <li data-t="Suggested pieces you didn’t end up putting on (like a jacket for a short car ride) can be marked &quot;Didn’t wear it&quot; after logging, so they don’t count toward their wash.">Suggested pieces you didn’t end up putting on (like a jacket for a short car ride) can be marked "Didn’t wear it" after logging, so they don’t count toward their wash.</li>
     <li data-t="Never the same pants two days in a row.">Never the same pants two days in a row.</li>
+    <li data-t="Calendar: a piece you save for a day isn’t suggested before it. The rest of that outfit is kept aside only if using it would leave it dirty, over its limit or repeated two days in a row.">Calendar: a piece you save for a day isn’t suggested before it. The rest of that outfit is kept aside only if using it would leave it dirty, over its limit or repeated two days in a row.</li>
+    <li data-t="Trips: day 1 is what you travel in, so the bulky pieces go on you. The other outfits reuse layers and pants to save space without repeating the same combination.">Trips: day 1 is what you travel in, so the bulky pieces go on you. The other outfits reuse layers and pants to save space without repeating the same combination.</li>
     <li data-t="An exact combination doesn’t repeat within 7 days: Monday’s outfit can come back next Tuesday at the earliest.">An exact combination doesn’t repeat within 7 days: Monday’s outfit can come back next Tuesday at the earliest.</li>
     <li data-t="Pieces marked &quot;Only when dressing up&quot; show up only with &quot;Dress up&quot;, or on Date and Event plans.">Pieces marked "Only when dressing up" show up only with "Dress up", or on Date and Event plans.</li>
     <li data-t="Special socks: the app decides when they’re worth it (dates, events, &quot;Dress up&quot;, sharp hangout outfits, or when they match perfectly and you haven’t worn them in a while). You can force them from the socks button.">Special socks: the app decides when they’re worth it (dates, events, "Dress up", sharp hangout outfits, or when they match perfectly and you haven’t worn them in a while). You can force them from the socks button.</li>
@@ -299,6 +331,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
 
 <script src="i18n.js"></script>
 <script src="engine.js"></script>
+<script src="trips.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

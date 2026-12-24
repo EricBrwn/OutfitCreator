@@ -201,6 +201,7 @@ const isShort = x => x.short ?? x.cat === 'Tee';
 function blocked(id, ctx) {
   const it = BY[id], s = st(ctx, id);
   if (!it) return T('Removed from closet');
+  if (ctx.only && !ctx.only.includes(id)) return T('Not in your suitcase');
   if (s.basket) return T('In the laundry');
   const rep = s.repair ?? it.repair;
   if (rep) return T('Needs repair');
@@ -213,6 +214,8 @@ function worn(log, date) { return log.filter(e => e.date === date); }
 // Why an item stays out of automatic suggestions (a soft rule that a pin can override)
 function soft(id, slot, ctx) {
   const it = BY[id], s = st(ctx, id);
+  if (ctx.reserved && ctx.reserved[id]) return T('Saved for {0}', ctx.dateName ? ctx.dateName(ctx.reserved[id]) : ctx.reserved[id]);
+  if (ctx.allow && ctx.allow.includes(id)) return ''; // pieces you insist on, like the must-bring ones of a trip
   if (it.tier === 'manual') return T('Never suggested automatically');
   if (it.tier === 'vanttec' && ctx.mode !== 'vanttec') return T('VantTec events only');
   if (it.tier === 'tactical' && ctx.mode !== 'tactical') return T('Tactical mode only');
@@ -293,7 +296,7 @@ function score(o, ctx, why) {
   // Formality
   const fw = parts.filter(([x]) => x.r[0] !== 'school');
   const F = fw.reduce((t, [x, w]) => t + x.f * (w || 0.2), 0) / fw.reduce((t, [, w]) => t + (w || 0.2), 0);
-  const target = MODES[ctx.mode].f + (ctx.dressUp ? 0.7 : 0);
+  const target = (ctx.targetF ?? MODES[ctx.mode].f) + (ctx.dressUp ? 0.7 : 0);
   s -= 1.3 * Math.max(0, Math.abs(F - target) - 0.4);
   if (isWhiteSneaker(shoes) && [base, layer, outer].some(x => x && x.f >= 4)) s -= 1.2;
   if (isLeatherBoot(shoes) && (bottom.fam === 'denimD' || bottom.fam === 'denimL' || bottom.fam === 'ecru')) s += 0.2;
@@ -372,11 +375,33 @@ function favPairs(log) {
   return m;
 }
 
+// Pieces to keep aside on a given date because a later day needs them.
+// plans: [{ date, o: outfit, chosen: [ids you picked yourself] }]. Returns { id: date it's saved for }
+function reserve(plans, date, items, th) {
+  const out = {}, need = {}, ctx = { items, th };
+  const later = plans.filter(p => p.date > date).sort((a, b) => a.date < b.date ? -1 : 1);
+  for (const p of later) for (const role of ['base', 'layer', 'outer', 'bottom', 'shoes', 'socks', 'scarf']) {
+    const id = p.o[role], x = BY[id]; if (!x) continue;
+    need[id] = (need[id] || 0) + 1;
+    if (out[id]) continue;
+    const s = st(ctx, id), spare = (x.qty || 1) - (s.dirty || 0) - need[id];
+    if ((p.chosen || []).includes(id)) { if ((x.qty || 1) === 1 || spare < 1) out[id] = p.date; continue; } // the star of that day
+    if (diffDays(p.date, date) > 7) continue; // far away: there's time to wash the rest
+    if (oneWear(x, role)) { if (spare < 1) out[id] = p.date; }
+    else if (isMulti(x) && (s.wears || 0) + 1 + need[id] > thOf(x, ctx)) out[id] = p.date;   // one more wear and it wouldn't make it
+    else if (role === 'bottom' && p.date === addDays(date, 1)) out[id] = p.date;               // never two days in a row
+  }
+  return out;
+}
+
 // Candidates for each slot
 function cands(slot, ctx) {
   const pin = ctx.pins && ctx.pins[slot];
   if (pin !== undefined) return pin === null ? [null] : (blocked(pin, ctx) ? [] : [pin]);
-  let list = ITEMS.filter(x => x.r.includes(slot) && !blocked(x.id, ctx) && !soft(x.id, slot, ctx)).map(x => x.id);
+  const find = c => ITEMS.filter(x => x.r.includes(slot) && !blocked(x.id, c) && !soft(x.id, slot, c)).map(x => x.id);
+  let list = find(ctx);
+  // Small closet: better to use a saved piece than to leave you without an outfit
+  if (!list.length && ctx.reserved && ['base', 'bottom', 'shoes'].includes(slot)) list = find(Object.assign({}, ctx, { reserved: null }));
   if (ctx.mode === 'vanttec' && slot === 'base' && list.some(id => BY[id].tier === 'vanttec')) list = list.filter(id => BY[id].tier === 'vanttec');
   if (ctx.mode === 'tactical' && slot === 'bottom' && list.some(id => BY[id].tier === 'tactical')) list = list.filter(id => BY[id].tier === 'tactical');
   if (slot === 'layer' || slot === 'outer') list.push(null);
@@ -440,7 +465,7 @@ function pick(list, seed) {
 // Thermal layer, socks, scarf
 function finish(o, ctx) {
   const bottom = BY[o.bottom], shoes = BY[o.shoes];
-  const free = id => !blocked(id, ctx);
+  const free = id => !blocked(id, ctx) && !(ctx.reserved && ctx.reserved[id]);
   // Thermal base layer
   const th = thermalFor(o, ctx);
   const under = th ? th.id : null, underWhy = th ? th.why : '';
@@ -512,6 +537,6 @@ function wxSummary(hrs, prevMm = 0, place = 'both') {
 
 function explain(o, ctx) { const why = []; score(o, ctx, why); return [...new Set(why)].slice(0, 4); }
 
-const api = { isDual, oneWear, isMulti, washGroup, innerWeather, setT, nm, isShort, thermalFor, SWATCH, applyWardrobe, BASE, wxSummary, ITEMS, BY, GROUPS, COLOR, MODES, WEATHER, ymd, parse, addDays, diffDays, blocked, soft, generate, pick, finish, explain, sigOf, thOf, comp, favPairs, layerOk };
+const api = { reserve, rng, isDual, oneWear, isMulti, washGroup, innerWeather, setT, nm, isShort, thermalFor, SWATCH, applyWardrobe, BASE, wxSummary, ITEMS, BY, GROUPS, COLOR, MODES, WEATHER, ymd, parse, addDays, diffDays, blocked, soft, generate, pick, finish, explain, sigOf, thOf, comp, favPairs, layerOk };
 if (typeof module !== 'undefined') module.exports = api; else root.Closet = api;
 })(this);
