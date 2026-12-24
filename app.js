@@ -36,7 +36,7 @@ const srcOf = id => PH[id] || (C.BASE.some(x => x.id === id) ? `i/${id}.jpg` : s
 const img = (id, cls = '') => `<img src="${esc(srcOf(id))}" alt="" loading="lazy" class="${WIDE.has(id) || (BY[id] && BY[id].wide) ? 'wide ' : ''}${cls}">`;
 
 // ---------- State ----------
-const blank = () => ({ v: 4, ts: 0, items: {}, th: {}, days: {}, lastWash: null, delLog: [], wardrobe: { base: 'sample', custom: {}, edits: {}, removed: [] } });
+const blank = () => ({ v: 5, ts: 0, items: {}, th: {}, days: {}, lastWash: null, delLog: [], wardrobe: { base: 'sample', custom: {}, edits: {}, removed: [] } });
 let S = blank(), LOG = [];
 try { const raw = localStorage.getItem(LS) || localStorage.getItem(LS_OLD); if (raw) { const d = JSON.parse(raw); S = Object.assign(blank(), d.S, { v: (d.S && d.S.v) || 1 }); LOG = d.LOG || []; } } catch (e) { }
 
@@ -51,17 +51,25 @@ function migrateEntry(e) {
   return e;
 }
 function migrate() {
+  let fixOpen = false;
   if ((S.v || 1) < 3) {
     for (const k in S.days) { const d = migrateEntry(S.days[k]); if (!d.weather) d.weather = 'auto'; d.cur = null; }
     S.v = 3;
   }
   if (S.v < 4) { if (S.ts || LOG.length) S.setup = true; S.v = 4; } // anyone who already used the app skips the welcome screen
   LOG.forEach(migrateEntry);
+  if (S.v < 5) { fixOpen = true; S.v = 5; }
   if (!S.wardrobe) S.wardrobe = { custom: {}, edits: {}, removed: [] };
   if (!S.wardrobe.base) S.wardrobe.base = 'sample'; // and keeps the original closet
   if (!S.lang) S.lang = S.ts ? 'en' : ((navigator.language || 'en').slice(0, 2) in LANGS ? (navigator.language || 'en').slice(0, 2) : 'en');
   LANG = S.lang;
   C.applyWardrobe(S.wardrobe);
+  // Shirts used to go to the basket even when worn open: bring back the ones whose last wear was open
+  if (fixOpen) for (const x of C.ITEMS) {
+    const s = S.items[x.id]; if (!C.isDual(x) || !s || !s.basket) continue;
+    const e = [...LOG].reverse().find(e => e.o.layer === x.id || e.o.base === x.id);
+    if (e && e.o.layer === x.id) { s.basket = false; s.dirty = 0; }
+  }
 }
 migrate();
 const it = id => (S.items[id] = S.items[id] || {});
@@ -228,15 +236,16 @@ function day(date) {
 
 // A piece you own several of (like 4 thermals) only goes to the basket once all of them are dirty
 function applyWear(items, o, date) {
-  for (const id of [o.under, o.base, o.layer, o.outer, o.bottom, o.shoes, o.socks, o.scarf]) {
-    if (!id) continue;
+  for (const role of ['under', 'base', 'layer', 'outer', 'bottom', 'shoes', 'socks', 'scarf']) {
+    const id = o[role]; if (!id) continue;
     const x = BY[id]; if (!x) continue;
     const s = items[id] = items[id] || {};
     s.total = (s.total || 0) + 1; s.last = date;
     if (!x.g) continue;
-    s.wears = (s.wears || 0) + 1;
-    if (x.g === 'top' || x.g === 'sock') {
-      if ((x.qty || 1) > 1) { s.dirty = (s.dirty || 0) + 1; s.basket = s.dirty >= x.qty; }
+    const once = C.oneWear(x, role), many = (x.qty || 1) > 1;
+    if (!(once && many)) s.wears = (s.wears || 0) + 1;
+    if (once) {
+      if (many) { s.dirty = (s.dirty || 0) + 1; s.basket = s.dirty >= x.qty; }
       else s.basket = true;
     }
   }
@@ -291,7 +300,7 @@ function renderAlerts() {
   const date = curDate(), d = day(date), ctx = ctxFor(date), out = [];
   if (view === 'today') {
     for (const x of C.ITEMS) {
-      if (!x.g || x.g === 'top' || x.g === 'sock') continue;
+      if (!C.isMulti(x)) continue;
       const s = S.items[x.id] || {};
       if (s.basket || !s.wears) continue;
       const th = C.thOf(x, ctx) + (s.snooze || 0);
@@ -400,14 +409,14 @@ function boardHTML(o, pins, mode, ro, e) {
 }
 
 // ---------- Render: closet ----------
-const FILT = [['All', null], ['Tees', ['Tee', 'Thermal']], ['Shirts', ['Shirt']], ['Sweaters', ['Sweater', 'Shirt jacket']], ['Hoodies', ['Hoodie']], ['Jackets', ['Jacket', 'Light jacket', 'Coat']], ['Pants', ['Pants']], ['Shoes', ['Shoes']], ['Socks', ['Socks']], ['Accessories', ['Accessory', 'School gear']], ['VantTec', ['VantTec']]];
+const FILT = [['All', null], ['Tees', ['Tee', 'Thermal']], ['Shirts', ['Shirt']], ['Overshirts', ['Overshirt']], ['Sweaters', ['Sweater']], ['Hoodies', ['Hoodie']], ['Jackets', ['Jacket', 'Light jacket', 'Coat']], ['Pants', ['Pants']], ['Shoes', ['Shoes']], ['Socks', ['Socks']], ['Accessories', ['Accessory', 'School gear']], ['VantTec', ['VantTec']]];
 let filt = 0;
 function status(x) {
   const s = S.items[x.id] || {}, ctx = ctxFor(today());
   if (s.basket) return [T('In the laundry'), 'bad'];
   if (s.repair ?? x.repair) return [T('Needs repair'), 'bad'];
   if (s.unavail === today()) return [T('Unavailable today'), 'bad'];
-  if (x.g && x.g !== 'top' && x.g !== 'sock' && (s.wears || 0) >= C.thOf(x, ctx) + (s.snooze || 0)) return [T('Needs a wash'), 'bad'];
+  if (C.isMulti(x) && (s.wears || 0) >= C.thOf(x, ctx) + (s.snooze || 0)) return [T('Needs a wash'), 'bad'];
   if ((x.qty || 1) > 1 && s.dirty) return [T('{0} of {1} clean', x.qty - s.dirty, x.qty), 'ok'];
   if (x.tier === 'nice') return [T('Dress-up'), 'ok'];
   if (x.tier === 'manual') return [T('Manual pick only'), ''];
@@ -422,7 +431,7 @@ function renderCloset() {
   const ctx = ctxFor(today());
   $('grid').innerHTML = list.length ? list.map(x => {
     const [t, c] = status(x), s = S.items[x.id] || {};
-    const multi = x.g && x.g !== 'top' && x.g !== 'sock';
+    const multi = C.isMulti(x);
     const th = multi ? C.thOf(x, ctx) + (s.snooze || 0) : 0, w = s.wears || 0;
     return `<button class="card" data-item="${x.id}"><div class="ph">${img(x.id)}</div><div class="tx"><div class="nm">${esc(nm(x))}${(x.qty || 1) > 1 ? ' ×' + x.qty : ''}</div><span class="pill ${c}">${esc(t)}</span>${multi ? `<div class="meter${w >= th ? ' full' : ''}" title="${esc(T('{0} of {1} wears', w, th))}"><i style="width:${Math.min(100, w / th * 100)}%"></i></div>` : ''}</div></button>`;
   }).join('') : `<p class="muted">${esc(T('Nothing here yet. Tap "Add a piece" to start.'))}</p>`;
@@ -441,7 +450,7 @@ function renderLaundry() {
   sel = new Set([...sel].filter(id => bk.some(x => x.id === id)));
   $('washSel').disabled = !sel.size; $('washAll').disabled = !bk.length;
   $('basket').innerHTML = bk.length ? bk.map(x => { const s = S.items[x.id] || {}; const cnt = (x.qty || 1) > 1 ? ' · ' + T('{0} of {1} dirty', s.basket ? x.qty : s.dirty, x.qty) : ''; return `<label class="li"><input type="checkbox" data-sel="${x.id}" ${sel.has(x.id) ? 'checked' : ''}>${img(x.id)}<span class="grow">${esc(nm(x))}<br><small class="muted">${esc(T(x.cat) + cnt)}</small></span></label>`; }).join('') : `<p class="muted">${esc(T('The laundry basket is empty.'))}</p>`;
-  const fl = C.ITEMS.filter(x => x.g && x.g !== 'top' && x.g !== 'sock' && !(S.items[x.id] || {}).basket && (S.items[x.id] || {}).wears);
+  const fl = C.ITEMS.filter(x => C.isMulti(x) && !(S.items[x.id] || {}).basket && (S.items[x.id] || {}).wears);
   $('filling').innerHTML = fl.length ? fl.map(x => { const s = S.items[x.id], th = C.thOf(x, ctx) + (s.snooze || 0); return `<div class="li">${img(x.id)}<span class="grow">${esc(nm(x))}<div class="meter${s.wears >= th ? ' full' : ''}"><i style="width:${Math.min(100, s.wears / th * 100)}%"></i></div><small class="muted">${esc(T('{0} of {1} wears', s.wears, th))}</small></span><button data-basket="${x.id}">${esc(T('To the laundry'))}</button><button data-clean="${x.id}">${esc(T('Washed'))}</button></div>`; }).join('') : `<p class="muted">${esc(T('Nothing yet.'))}</p>`;
 }
 
@@ -526,14 +535,22 @@ $('shX').onclick = closeSheet;
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
 
+// How a piece gets washed, in words
+const wearsText = n => n === 1 ? T('after 1 wear') : T('after {0} wears', n);
+function washText(x) {
+  const n = C.thOf(x, { th: S.th });
+  if (C.isDual(x)) return T('after 1 wear if buttoned, {0} if open over a tee', wearsText(n));
+  return C.isMulti(x) ? wearsText(n) : T('after 1 wear');
+}
 function itemSheet(id) {
   const x = BY[id], s = S.items[id] || {}, [t] = status(x);
   const rep = s.repair ?? x.repair;
-  const multi = x.g && x.g !== 'top' && x.g !== 'sock';
+  const multi = C.isMulti(x);
   const ctx = ctxFor(today());
   const dl = [[T('Category'), T(x.cat)], [T('Color'), T(C.COLOR[x.fam] || '') + (x.pal ? ' (' + T('plaid:') + ' ' + x.pal.map(p => T(C.COLOR[p])).join(', ') + ')' : '')], [T('Texture'), txt(x, 'tex') || '—'], [T('How much you like it'), x.like + '/10'], [T('Fit'), x.fit + '/10'], [T('Status'), t]];
   if ((x.qty || 1) > 1) dl.push([T('How many you have'), String(x.qty)]);
   if (multi) dl.push([T('Since last wash'), T('{0} of {1} wears', s.wears || 0, C.thOf(x, ctx) + (s.snooze || 0))]);
+  if (x.g) dl.push([T('Washing'), washText(x)]);
   dl.push([T('Times worn'), String(s.total || 0)], [T('Last worn'), s.last ? fmt(s.last) : T('Not yet')]);
   const roles = x.r.filter(r => ['base', 'layer', 'outer', 'bottom', 'shoes'].includes(r));
   const useBtns = roles.map(r => `<button data-use="${id}" data-slot="${r}">${esc(roles.length > 1 ? (r === 'base' ? T('Wear it today, buttoned') : T('Wear it today, open')) : T('Wear it today'))}</button>`).join('');
@@ -573,7 +590,7 @@ const CATS = {
   'Tee': { r: () => ['base'], g: () => 'top', f: 2, w: 0, short: true },
   'Shirt': { r: F => F.open ? ['base', 'layer'] : ['base'], lt: F => F.open ? 'open' : undefined, g: () => 'top', f: 2.8, w: 0.8, open: true, warm: true, sleeves: true },
   'Thermal': { r: () => ['under'], g: () => 'top', f: 2, w: 1 },
-  'Shirt jacket': { r: () => ['layer'], lt: () => 'open', g: () => 'ovs', f: 2.6, w: 1.2, warm: true },
+  'Overshirt': { r: () => ['layer'], lt: () => 'open', g: () => 'ovs', f: 2.6, w: 1.2, warm: true },
   'Sweater': { r: () => ['layer'], lt: F => F.neck, g: F => F.neck === 'mock' ? 'mock' : F.mat === 'knit' ? 'knit' : 'sweat', f: 2.6, w: 2, neck: true, warm: true },
   'Hoodie': { r: () => ['layer'], lt: () => 'hood', g: () => 'hoodie', f: 1.4, w: 2, warm: true },
   'Jacket': { r: () => ['outer'], g: () => 'coat', f: 2.2, w: 2.5, warm: true },
@@ -603,6 +620,16 @@ function formFrom(x) {
 }
 function startEdit(id) { editId = id; F = formFrom(BY[id]); confirmDelItem = false; closeSheet(); location.hash = 'add'; render(); }
 
+// Explains what the chosen category means for the outfits and the laundry
+const CAT_HINT = {
+  'Shirt': 'A shirt you can button up on its own or under a sweater. It can also go open over a tee if you check the box below.',
+  'Overshirt': 'A thicker shirt you only wear open over a tee, like a light jacket. It never goes buttoned as the base.',
+};
+function catHint() {
+  const c = CATS[F.cat], x = { r: c.r(F), g: c.g(F) };
+  const where = T('In the outfit: {0}.', x.r.map(r => T(SLOT[r])).join(' / '));
+  return [CAT_HINT[F.cat] ? T(CAT_HINT[F.cat]) : '', where, x.g ? T('Washing') + ': ' + washText(x).replace(/\.$/, '') + '.' : ''].filter(Boolean).join(' ');
+}
 function renderAdd() {
   if (!F) { F = newForm(); editId = null; }
   const c = CATS[F.cat];
@@ -616,7 +643,8 @@ function renderAdd() {
       <div><label class="filebtn" for="fPhoto">${esc(F.photo || editId ? T('Change photo') : T('Take or choose a photo'))}</label><input type="file" id="fPhoto" accept="image/*" hidden>
       <p class="muted small">${esc(T('Lay the piece flat on a plain surface. The app reads its color from the center of the photo.'))}</p></div></div>
     <div class="fg"><label for="fName">${esc(T('Name'))}</label><input id="fName" class="in" value="${esc(F.name)}" placeholder="${esc(T('e.g. Gray tee'))}" maxlength="60"></div>
-    <div class="fg"><label for="fCat">${esc(T('Category'))}</label><select id="fCat" class="in">${Object.keys(CATS).map(k => `<option value="${k}" ${k === F.cat ? 'selected' : ''}>${esc(T(k))}</option>`).join('')}</select></div>
+    <div class="fg"><label for="fCat">${esc(T('Category'))}</label><select id="fCat" class="in">${Object.keys(CATS).map(k => `<option value="${k}" ${k === F.cat ? 'selected' : ''}>${esc(T(k))}</option>`).join('')}</select>
+      <p class="muted small" id="fCatHint">${esc(catHint())}</p></div>
     ${c.open ? `<div class="fg"><label class="ck"><input type="checkbox" id="fOpen" ${F.open ? 'checked' : ''}> ${esc(T('Can also be worn open over a tee'))}</label></div>` : ''}
     ${c.sleeves ? `<div class="fg"><label class="ck"><input type="checkbox" id="fShort" ${F.short ? 'checked' : ''}> ${esc(T('Short sleeves'))}</label></div>` : ''}
     ${c.neck ? `<div class="fg"><span class="lb">${esc(T('Neck'))}</span>${seg('neck', F.neck, [['crew', 'Crewneck'], ['zip', 'Quarter-zip'], ['mock', 'Mock neck']])}</div>
@@ -714,7 +742,7 @@ document.addEventListener('change', ev => {
   if (!F) return;
   if (t.id === 'fCat') { F.cat = t.value; const c = CATS[F.cat]; F.f = c.f; F.w = c.w; F.short = !!c.short; if (c.tier) F.tier = c.tier; else if (F.tier === 'vanttec') F.tier = 'normal'; renderAdd(); }
   if (t.id === 'fTier') F.tier = t.value;
-  if (t.id === 'fOpen') F.open = t.checked;
+  if (t.id === 'fOpen') { F.open = t.checked; $('fCatHint').textContent = catHint(); }
   if (t.id === 'fShort') F.short = t.checked;
   if (t.id === 'fRep') F.rep = t.checked;
   if (t.id === 'fPhoto' && t.files && t.files[0]) {
@@ -751,16 +779,13 @@ const canSkip = e => C.diffDays(today(), e.date) <= 1;
 function toggleWorn(e, id) {
   e.skip = e.skip || [];
   const s = it(id), x = BY[id], was = e.skip.includes(id);
-  const oneWear = x && (x.g === 'top' || x.g === 'sock'); // pieces that go straight to the basket after one wear
   if (!was) {
     if (x && x.g) s.wears = Math.max(0, (s.wears || 0) - 1);
-    if (oneWear) { if ((x.qty || 1) > 1) { s.dirty = Math.max(0, (s.dirty || 0) - 1); s.basket = s.dirty >= x.qty; } else s.basket = !!((e.prev || {})[id] || {}).basket; }
     s.total = Math.max(0, (s.total || 0) - 1);
     if (s.last === e.date) { const p = (e.prev || {})[id]; const other = LOG.filter(o => o !== e && o.date === e.date && Object.values(o.o).includes(id) && !(o.skip || []).includes(id)).length; if (!other) { if (p && p.last) s.last = p.last; else delete s.last; } }
     e.skip.push(id);
   } else {
     if (x && x.g) s.wears = (s.wears || 0) + 1;
-    if (oneWear) { if ((x.qty || 1) > 1) { s.dirty = (s.dirty || 0) + 1; s.basket = s.dirty >= x.qty; } else s.basket = true; }
     s.total = (s.total || 0) + 1;
     if (!s.last || s.last < e.date) s.last = e.date;
     e.skip = e.skip.filter(k => k !== id);

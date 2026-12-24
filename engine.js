@@ -28,9 +28,9 @@ const ITEMS = [
   I('c3', 'Cream and brown flannel', 'Shirt', { r: ['base', 'layer'], lt: 'open', fam: 'cream', L: 68, pat: 'plaid', pal: ['cream', 'brown', 'black'], tex: 'flannel', g: 'top', w: 1, f: 2.5 }),
   I('c4', 'Cream and olive flannel', 'Shirt', { r: ['base', 'layer'], lt: 'open', fam: 'cream', L: 72, pat: 'plaid', pal: ['cream', 'olive', 'khaki'], tex: 'flannel', g: 'top', w: 1, f: 2.5, like: 9, fit: 9 }),
   I('c5', 'Red and black buffalo flannel', 'Shirt', { r: ['base', 'layer'], lt: 'open', fam: 'red', L: 35, pat: 'plaid', pal: ['red', 'black'], tex: 'buffalo check flannel', g: 'top', w: 1, f: 2.2, like: 8, fit: 9, rare: true }),
-  I('o1', 'Olive knit overshirt', 'Shirt jacket', { r: ['layer'], lt: 'open', fam: 'olive', L: 42, tex: 'heavy knit (shacket)', g: 'ovs', w: 1.2, f: 2.8, like: 8, fit: 7 }),
-  I('o2', 'Charcoal knit overshirt', 'Shirt jacket', { r: ['layer'], lt: 'open', fam: 'charcoal', L: 35, tex: 'heavy knit (shacket)', g: 'ovs', w: 1.2, f: 2.8, like: 8, fit: 7 }),
-  I('o3', 'Beige hooded plaid shirt', 'Shirt jacket', { r: ['layer'], lt: 'open', fam: 'camel', L: 65, pat: 'plaid', pal: ['camel', 'cream', 'brown'], tex: 'hooded flannel', g: 'ovs', w: 1, f: 2, like: 8, fit: 7 }),
+  I('o1', 'Olive knit overshirt', 'Overshirt', { r: ['layer'], lt: 'open', fam: 'olive', L: 42, tex: 'heavy knit (shacket)', g: 'ovs', w: 1.2, f: 2.8, like: 8, fit: 7 }),
+  I('o2', 'Charcoal knit overshirt', 'Overshirt', { r: ['layer'], lt: 'open', fam: 'charcoal', L: 35, tex: 'heavy knit (shacket)', g: 'ovs', w: 1.2, f: 2.8, like: 8, fit: 7 }),
+  I('o3', 'Beige hooded plaid shirt', 'Overshirt', { r: ['layer'], lt: 'open', fam: 'camel', L: 65, pat: 'plaid', pal: ['camel', 'cream', 'brown'], tex: 'hooded flannel', g: 'ovs', w: 1, f: 2, like: 8, fit: 7 }),
   I('v1', 'VantTec long-sleeve shirt', 'VantTec', { r: ['base'], fam: 'navy', L: 15, pat: 'logo', tex: 'technical fabric', g: 'top', f: 2.8, tier: 'vanttec' }),
   I('v2', 'VantTec polo', 'VantTec', { r: ['base'], short: true, fam: 'navy', L: 15, pat: 'logo', tex: 'piqué', g: 'top', f: 2.5, tier: 'vanttec' }),
   I('h1', 'Black The North Face hoodie', 'Hoodie', { r: ['layer'], lt: 'hood', fam: 'black', L: 10, pat: 'logo', tex: 'fleece', g: 'hoodie', w: 2, f: 1.3, like: 8, fit: 7 }),
@@ -92,12 +92,14 @@ function applyWardrobe(w) {
   ITEMS.length = 0;
   if (w.base !== 'none') for (const x of BASE) if (!rm.has(x.id)) ITEMS.push(ed[x.id] ? Object.assign({}, x, ed[x.id], { id: x.id, own: !!ed[x.id].n && ed[x.id].n !== x.n }) : x);
   for (const c of Object.values(w.custom || {})) ITEMS.push(Object.assign({ pat: 'solid', w: 0, f: 2, like: 10, fit: 10, tier: 'normal', r: [] }, c, { own: true }));
+  for (const x of ITEMS) if (x.cat === 'Shirt jacket') x.cat = 'Overshirt'; // older name of the category
   for (const k in BY) delete BY[k];
   for (const x of ITEMS) BY[x.id] = x;
 }
 
 const GROUPS = {
   top: { n: 'Tees and shirts', th: 1 },
+  open: { n: 'Shirts worn open over a tee', th: 3 },
   ovs: { n: 'Overshirts', th: 3 },
   hoodie: { n: 'Hoodies', th: 4 },
   sweat: { n: 'Sweatshirts and quarter-zips', th: 4 },
@@ -176,7 +178,14 @@ const WEATHER = {
 const innerWeather = ctx => ctx.place === 'inside' ? (ctx.weather === 'hot' ? 'hot' : 'mild') : ctx.weather;
 
 // ---------- Item state ----------
-const thOf = (it, ctx) => (ctx.th && ctx.th[it.g]) || (GROUPS[it.g] ? GROUPS[it.g].th : 99);
+// Washing depends on how a piece was worn, not only on what it is.
+// A shirt that can go both ways (Oxford, flannel): buttoned it touches the skin, so it's one wear;
+// open over a tee it counts wears like an overshirt.
+const isDual = x => x.g === 'top' && x.r.includes('layer');
+const oneWear = (x, role) => x.g === 'sock' || (x.g === 'top' && role !== 'layer'); // straight to the basket
+const isMulti = x => !!x.g && (isDual(x) || (x.g !== 'top' && x.g !== 'sock'));     // counts wears up to a limit
+const washGroup = x => isDual(x) ? 'open' : x.g;
+const thOf = (it, ctx) => { const g = washGroup(it); return (ctx.th && ctx.th[g]) || (GROUPS[g] ? GROUPS[g].th : 99); };
 const st = (ctx, id) => ctx.items[id] || {};
 const nm = x => x.own ? x.n : T(x.n);          // user-typed names stay as typed
 const cn = f => T(COLOR[f]);
@@ -213,7 +222,7 @@ function soft(id, slot, ctx) {
     if (yest.some(e => e.o.bottom === id)) return T('You wore them yesterday');
     if ((s.wears || 0) >= thOf(it, ctx) + 2 + (s.snooze || 0)) return T('Due for a wash');
   }
-  if ((slot === 'layer' || slot === 'outer') && it.g !== 'top' && (s.wears || 0) >= thOf(it, ctx) + (s.snooze || 0)) return T('Due for a wash');
+  if ((slot === 'layer' || slot === 'outer' || (slot === 'base' && isDual(it))) && isMulti(it) && (s.wears || 0) >= thOf(it, ctx) + (s.snooze || 0)) return T('Due for a wash');
   return '';
 }
 
@@ -503,6 +512,6 @@ function wxSummary(hrs, prevMm = 0, place = 'both') {
 
 function explain(o, ctx) { const why = []; score(o, ctx, why); return [...new Set(why)].slice(0, 4); }
 
-const api = { innerWeather, setT, nm, isShort, thermalFor, SWATCH, applyWardrobe, BASE, wxSummary, ITEMS, BY, GROUPS, COLOR, MODES, WEATHER, ymd, parse, addDays, diffDays, blocked, soft, generate, pick, finish, explain, sigOf, thOf, comp, favPairs, layerOk };
+const api = { isDual, oneWear, isMulti, washGroup, innerWeather, setT, nm, isShort, thermalFor, SWATCH, applyWardrobe, BASE, wxSummary, ITEMS, BY, GROUPS, COLOR, MODES, WEATHER, ymd, parse, addDays, diffDays, blocked, soft, generate, pick, finish, explain, sigOf, thOf, comp, favPairs, layerOk };
 if (typeof module !== 'undefined') module.exports = api; else root.Closet = api;
 })(this);
